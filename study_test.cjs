@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict");
+const {daysToExam,dayNumber,formatScore,parseQuestionIds,topicList,validateSimSubjects,simTotals,simAnalytics,normalizeReviewTable,parseReviewText}=require("./ui/study.js");
+assert.equal(daysToExam("2027-03-14","2026-12-26"),78);assert.equal(daysToExam("2027-04-18","2027-04-18"),0);assert.equal(daysToExam("2027-04-18","2027-04-19"),-1);assert.ok(Number.isNaN(dayNumber("2027-02-30")));assert.equal(daysToExam("2027-03-15","2027-03-13"),2);
+assert.deepEqual(parseQuestionIds("1,3,5-7"),[1,3,5,6,7]);assert.throws(()=>parseQuestionIds("1,1"));assert.throws(()=>parseQuestionIds("7-5"));
+const row={name:"Penal",total:10,correct:7,wrong:2,correctIds:"1-7",wrongIds:"8,9",correctTopics:"Dolo\nDolo",wrongTopics:"Erro de tipo"};
+const rows=validateSimSubjects([row,{name:"Constitucional",total:20,correct:10,wrong:10}]);
+assert.deepEqual(simTotals(rows),{total:30,correct:17,wrong:12,blank:1});assert.equal(formatScore(17,30),"56,7%");
+assert.throws(()=>validateSimSubjects([{...row,wrong:4}]));assert.throws(()=>validateSimSubjects([{...row,correctIds:"1"}]));assert.throws(()=>validateSimSubjects([{...row,wrongIds:"1,9"}]));assert.throws(()=>validateSimSubjects([row,{...row,name:"PÉNAL"}]));assert.throws(()=>validateSimSubjects([{...row,correct:""}]));
+const a=simAnalytics([{id:"a",simDate:"2027-01-01",results:rows},{id:"b",simDate:"2027-02-01",results:[{...row,name:"PENAL",total:10,correct:8,wrong:2,wrongTopics:"erro de tipo\nPrescrição",correctTopics:"Dolo"}]}]);
+assert.equal(a.subjects.length,2);assert.equal(a.subjects[0].correct,15);assert.equal(a.subjects[0].values.size,2);assert.equal(a.subjects[1].values.has("b"),false);assert.equal(a.topics.find(t=>t.name==="Erro de tipo").wrong,2);assert.equal(a.topics.find(t=>t.name==="Dolo").correct,2);
+assert.deepEqual(topicList("Dolo\ndólo;Prescrição"),["Dolo","Prescrição"]);
+assert.deepEqual(parseReviewText("Assunto | Prazo\nExemplo | 5 dias"),{headers:["Assunto","Prazo"],rows:[["Exemplo","5 dias"]]});
+assert.deepEqual(parseReviewText("A\tB\tC\nx\ty\t"),{headers:["A","B","C"],rows:[["x","y",""]]});
+assert.throws(()=>parseReviewText("A | B\nC"));assert.throws(()=>normalizeReviewTable({headers:[""],rows:[["a"]]}));
+console.log("Contagem de dias, simulados, pontuações ponderadas, números de questões, evolução, assuntos e tabelas: OK");

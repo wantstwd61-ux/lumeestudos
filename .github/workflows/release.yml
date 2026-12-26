@@ -28,6 +28,8 @@ jobs:
           for f in Lume.ico ui/lume.png ui/lume.ico; do base64 -d "$f.b64" > "$f"; done
           go run github.com/akavel/rsrc -ico Lume.ico -arch amd64 -o logo_windows_amd64.syso
           node --check ui/a.js
+          node --check ui/study.js
+          node study_test.cjs
           node --check ui/edital.js
           node --check ui/material.js
           node material_test.cjs

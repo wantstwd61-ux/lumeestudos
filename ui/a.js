@@ -40,6 +40,7 @@ const pages = [
     "Atualizações",
     "Ajustes",
     "Assistente",
+    "Simulados",
   ],
   icons = [
     "house",
@@ -50,6 +51,7 @@ const pages = [
     "scale",
     "settings-2",
     "lume",
+    "list-checks",
   ],
   cats = [
     "Lei seca",
@@ -118,7 +120,7 @@ const find = (i) => d.rows.find((x) => x.id == i),
     Math.round((100 * a.filter((x) => x[k]).length) / (a.length || 1)),
   group = (a) => [...new Set(a.map((x) => x.m))],
   subjects = () => [
-    ...new Set([...group(all(1)), ...group(all(2)), ...d.subjects]),
+    ...new Set([...group(all(1)), ...group(all(2)), ...group(all(THEORY_RECORD)), ...group(all(REVIEW_RECORD)), ...d.subjects]),
   ],
   norm = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
   plain = (s) => {
@@ -132,8 +134,10 @@ function theme() {
 }
 function go(p, m = "", i = "") {
   query.value = "";
+  if(draftTimer)save(false);
   page = p;
   subject = m;
+  if(p===2&&i&&find(i)?.p===2)materialArea="law";
   filter = "";materialLawFilter="";
   render();
   if(p===7)refreshChatAccount();
@@ -159,10 +163,14 @@ function go(p, m = "", i = "") {
 function jump(i) {
   let x = find(i);
   if (x.exam) exam = x.exam;
+  if(x.p===THEORY_RECORD){materialArea="theory";theorySelected=i;go(2,x.m,i);return}
+  if(x.p===REVIEW_RECORD){materialArea="review";go(2,x.m,i);return}
+  if(x.p===COUNTDOWN_RECORD){go(0);return}
+  if(x.p===SIM_PAGE)simFilter="";
   go(x.p, x.m, i);
 }
 function hit(x) {
-  return `<div>${btn(`${esc(x.title)} ↗`, `jump('${x.id}')`, "link")} <small>${esc(x.m || x.exam || pages[x.p])}</small></div>`;
+  return `<div>${btn(`${esc(x.title)} ↗`, `jump('${x.id}')`, "link")} <small>${esc(x.m || x.exam || x.examName || pages[x.p] || "Prova")}</small></div>`;
 }
 function progressCard(a) {
   return group(a)
@@ -175,9 +183,9 @@ function progressCard(a) {
 function home() {
   let a = topics(),
     n = a.filter((x) => x.s).length;
-  return `<div class=hero>${exam} &nbsp; / &nbsp; Visão geral<br><strong>${n} de ${a.length}</strong><br>${a.length ? "itens estudados" : "Cadastre seu edital"}<p>${btn(a.length ? "Continuar no edital →" : "Importar edital →", "go(1)")}</p></div><div class=grid>${["s", "r"].map((k, i) => `<article class=row><div class=ring style="--p:${percent(a, k)}%"><b>${percent(a, k)}%</b></div><div><b>${i ? "Revisão" : "Estudo"}</b><br><small>${a.filter((x) => !x[k]).length} itens pendentes</small></div></article>`).join("")}</div><div class=grid><article><h2>Por matéria</h2>${progressCard(a) || "Adicione uma matéria no edital."}</article><div><article><h2>Últimas edições</h2>${
+  return countdownPanel()+`<div class=hero>${exam} &nbsp; / &nbsp; Visão geral<br><strong>${n} de ${a.length}</strong><br>${a.length ? "itens estudados" : "Cadastre seu edital"}<p>${btn(a.length ? "Continuar no edital →" : "Importar edital →", "go(1)")}</p></div><div class=grid>${["s", "r"].map((k, i) => `<article class=row><div class=ring style="--p:${percent(a, k)}%"><b>${percent(a, k)}%</b></div><div><b>${i ? "Revisão" : "Estudo"}</b><br><small>${a.filter((x) => !x[k]).length} itens pendentes</small></div></article>`).join("")}</div><div class=grid><article><h2>Por matéria</h2>${progressCard(a) || "Adicione uma matéria no edital."}</article><div><article><h2>Últimas edições</h2>${
     d.rows
-      .filter((x) => x.p > 1 && x.time)
+      .filter((x) => x.p > 1 && x.p!==COUNTDOWN_RECORD && x.time)
       .sort((a, b) => b.time - a.time)
       .slice(0, 6)
       .map(hit)
@@ -220,7 +228,7 @@ function checklist() {
 function study(i) {
   let x = find(i),
     y = all(2).find((t) => t.topic == i);
-  go(2, x.m, y?.id);
+  materialArea="law";go(2, x.m, y?.id);
   if (!y) edit("", i);
 }
 function articleCommentChanged(i, value, saveNow=false, key="") {
@@ -291,7 +299,7 @@ function records() {
     );
   if(mat&&lawNames.length){const byLaw=new Map();for(const x of a){const k=recordLaw(x);if(!byLaw.has(k))byLaw.set(k,[]);byLaw.get(k).push(x)}a=[...byLaw.values()].flat()}
   return (
-    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;materialLawFilter='';render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Adicionar material" : "+ Novo treino", mat?"materialImport()":"edit()", "primary")}${mat ? btn("Novo assunto manual", "edit()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", "toggleReading()")}${mat?btn("Limpar materiais","clearMaterialPrompt()","danger-action"):""}</div>` +
+    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;materialLawFilter='';render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Adicionar material" : "+ Novo treino", mat?"materialImport()":"edit()", "primary")}${mat ? btn("Novo assunto manual", "edit()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", "toggleReading()")}${mat?btn("Limpar legislação","clearMaterialPrompt()","danger-action"):""}</div>` +
     (mat&&lawNames.length?`<div class="row law-filter"><label>Lei<select aria-label="Filtrar por lei" onchange="materialLawFilter=this.value;render()"><option value="">Todas as leis</option>${lawNames.map(n=>`<option value="${esc(n)}" ${materialLawFilter===n?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>`:"")+
     (mat?materialClearRecovery():"")+
     (a
@@ -308,14 +316,14 @@ function render() {
   document.body.style.setProperty("--size", d.size + "px");
   nav.innerHTML =
     '<b class="brand"><img src="lume.png" alt=""> Lume</b>' +
-    pages
+    [0,1,2,8,3,4,5,6,7]
       .map(
-        (p, i) =>
+        (i) =>
           (["Estudos", "", "", "Prática", "", "Sistema", ""][i]
             ? `<small>${["Estudos", "", "", "Prática", "", "Sistema", ""][i]}</small>`
             : "") +
           btn(
-            `<img src="${icons[i]}.svg">${p}`,
+            `<img src="${icons[i]}.svg">${pages[i]}`,
             `go(${i})`,
             i === page ? "active" : "",
           ),
@@ -331,7 +339,7 @@ function render() {
             .map(hit)
             .join("") || "Nenhum resultado."
         }</article>`
-      : [home, checklist, records, records, records, laws, settings, assistantPage][page]());
+      : [home, checklist, materialWorkspace, records, records, laws, settings, assistantPage,simulationPage][page]());
 }
 function popup(title, s, fn) {
   modal.innerHTML = `<h2>${title}</h2>${s}<p class=row>${btn("Cancelar", "modal.close()")}<button class="primary end" id=ok>Confirmar</button></p>`;
@@ -405,8 +413,10 @@ function newSubject() {
 function renameSubject() {
   let m = prompt("Renomear em todos os concursos", subject)?.trim();
   if (m && m != subject && !subjects().includes(m)) {
+    if(all(SIM_PAGE).some(x=>x.results?.some(r=>studyKey(r.name)===studyKey(subject))&&x.results?.some(r=>studyKey(r.name)===studyKey(m))))return alert("Esse nome já aparece junto com a matéria em um simulado. Escolha outro nome.");
     d.rows.forEach((x) => {
       if (x.m == subject) x.m = m;
+      if(x.p===SIM_PAGE)for(const r of x.results||[])if(studyKey(r.name)===studyKey(subject))r.name=m;
     });
     d.subjects = d.subjects.map((x) => (x == subject ? m : x));
     subject = m;
@@ -622,7 +632,7 @@ function materialClearRecovery(){
 function clearMaterialPrompt(){
  const count=all(2).length;if(!count){alert("Não há materiais para limpar.");return}
  popup("Limpar todos os materiais de estudo",
- `<p>Serão movidos para a lixeira <b>${count} registros de todas as matérias</b>, incluindo lei seca, comentários, jurisprudência, doutrina e demais blocos. Editais, checklists, treinos e fontes monitoradas serão preservados.</p>
+ `<p>Serão movidos para a lixeira <b>${count} registros da legislação esquematizada de todas as matérias</b>, incluindo comentários, jurisprudência, doutrina e demais blocos anteriores. Material teórico, tabelas de revisão, simulados, editais, checklists, treinos e fontes monitoradas serão preservados.</p>
  <p>Será solicitada a exportação de uma cópia antes da limpeza. Você também poderá restaurar a limpeza pela lixeira.</p>${field("clearMaterialConfirm","Digite LIMPAR para confirmar")}`,
  ()=>{
   if(val("clearMaterialConfirm")!=="LIMPAR"){alert("Digite LIMPAR exatamente para confirmar.");return false}
@@ -985,6 +995,7 @@ async function recover(f) {
   }
 }
 function word() {
+  if(page===2&&materialArea==="theory"&&theorySelected){exportTheory();return}
   let el = root.cloneNode(true);
   el.querySelectorAll(".item .link").forEach((e) => e.replaceWith(e.innerText));
   el.querySelectorAll("input[type=checkbox]").forEach((e) =>
@@ -1000,7 +1011,7 @@ function word() {
   );
 }
 function settings() {
-  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}<p><a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest" target="_blank" rel="noreferrer">Abrir página de releases no GitHub</a> · <a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest/download/Instalar-Lume.exe" target="_blank" rel="noreferrer">Baixar instalador manualmente</a></p><small>Se a atualização automática falhar, exporte um backup, encerre o Lume e execute o instalador no mesmo usuário do Windows.</small></article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
+  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}<p><a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest" target="_blank" rel="noreferrer">Abrir página de releases no GitHub</a> · <a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest/download/Instalar-Lume.exe" target="_blank" rel="noreferrer">Baixar instalador manualmente</a></p><small>Se a atualização automática falhar, exporte um backup, encerre o Lume e execute o instalador no mesmo usuário do Windows.</small></article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article>${trashPanel()}`;
 }
 async function start() {
   d = JSON.parse(await api("load"));
@@ -1025,6 +1036,7 @@ async function start() {
     save();
   } else render();
   setInterval(() => api("ping"), 60000);
+  setInterval(refreshCountdowns,60000);
   for (let s of [...d.sources]) await checkLaw(s);
   setInterval(async () => {
     for (let s of [...d.sources]) await checkLaw(s);
