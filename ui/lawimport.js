@@ -1,4 +1,11 @@
 // Official links only, no remote scripts or recursive crawling.
+const CF_PLANALTO="https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm";
+const CF_CAMARA="https://www2.camara.leg.br/legin/fed/consti/1988/constituicao-1988-5-outubro-1988-322142-normaatualizada-pl.html";
+const ADCT_CAMARA="https://www2.camara.leg.br/legin/fed/conadc/1988/constituicao.adct-1988-5-outubro-1988-322234-normaatualizada-pl.html";
+function constitutionSource(url){
+ try{const u=new URL(url);return /^(www\.)?planalto\.gov\.br$/i.test(u.hostname)&&/^\/ccivil_03\/constituicao\/constituicao(?:compilado)?\.htm$/i.test(u.pathname)?"cf":url===CF_CAMARA?"cf":url===ADCT_CAMARA?"adct":""}catch{return ""}
+}
+function preferredLawSource(url){return constitutionSource(url)==="cf"&&new URL(url).hostname.endsWith("planalto.gov.br")?CF_PLANALTO:url}
 const lawHosts=new Set(["planalto.gov.br","www.planalto.gov.br","www.gov.br","anpd.gov.br","www.anpd.gov.br","www2.camara.leg.br","www.camara.leg.br","legis.senado.leg.br","www.senado.leg.br","www.in.gov.br","in.gov.br"]);
 function officialLawURL(value,base){
  try{const u=new URL(value,base);if(u.protocol!=="https:"||u.port||u.username||u.password||!lawHosts.has(u.hostname))return "";u.hash="";return u.href}catch{return ""}
@@ -37,13 +44,17 @@ function extractOfficialHTML(html,base){
  }
  // Preserve line breaks in block-level markup and BR, drop no article content.
  const root=doc.querySelector("main, [role=main], #content")||doc.body;
- const block=new Set(["P","DIV","LI","H1","H2","H3","H4","H5","H6","TR","BLOCKQUOTE","SECTION","ARTICLE"]);
+ const block=new Set(["P","DIV","LI","H1","H2","H3","H4","H5","H6","TR","BLOCKQUOTE","SECTION","ARTICLE","CENTER"]);
  const walk=n=>n.nodeType===3?n.nodeValue.replace(/\s+/g," "):n.nodeType===1?(n.tagName==="BR"?"\n":(block.has(n.tagName)?"\n":"")+Array.from(n.childNodes,walk).join("")+(block.has(n.tagName)?"\n":"")):"";
  const text=walk(root).split("\n").map(s=>s.replace(/\s+/g," ").trim()).filter(Boolean).join("\n");
  return {title,text,links:links.slice(0,100)};
 }
 function buildImportedLaws(text,title,url){
- return splitLawActs(text,title||"Legislação importada").map(g=>({name:g.name,url,items:parseMaterial(g.text).filter(x=>x.article).map(x=>({...x,selected:true}))})).filter(g=>g.items.length);
+  const mode=constitutionSource(url);
+ if(mode||String(text).split("\n").some(isConstitutionHeading)){
+  return parseLawLayout(text,title,mode).map(g=>({...g,url}));
+ }
+ return splitLawActs(text,title||"Legislação importada").flatMap(g=>parseLawLayout(g.text,g.name).map(x=>({...x,url}))).filter(g=>g.items.length);
 }
 function normalizedLawKey(s){return String(s||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/\s+/g," ").trim()}
 function mergeLinkedMaterial(rows,groups,subject,makeId,date,timestamp,escape){
@@ -55,7 +66,7 @@ function mergeLinkedMaterial(rows,groups,subject,makeId,date,timestamp,escape){
   if(!item.selected||!item.article||!item.text.trim())continue;
   const k=key(g.url,g.name,item.article,subject);
   if(known.has(k)){skipped++;continue}
-  known.add(k);rows.push({p:2,m:subject,id:makeId(),kind:"Lei seca",title:item.article,article:item.article,lawName:g.name,lawURL:g.url,body:escape(item.text),notes:[],articleComment:"",date,time:timestamp});added++;
+  known.add(k);rows.push({p:2,m:subject,id:makeId(),kind:"Lei seca",title:item.article,article:item.article,lawName:g.name,lawURL:g.url,lawStructure:item.structure||[],body:escape(item.text),notes:[],articleComment:"",date,time:timestamp});added++;
  }
  return {added,skipped}
 }
@@ -71,4 +82,4 @@ function restoreMaterialData(data,batch){
  data.bin=data.bin.filter(r=>{if(r.materialClearBatch!==batch||active.has(r.id))return true;const copy={...r};delete copy.materialClearBatch;data.rows.push(copy);active.add(r.id);count++;return false});
  return count;
 }
-if(typeof module!=="undefined")module.exports={officialLawURL,lawHeading,splitLawActs,mergeLinkedMaterial,clearMaterialData,restoreMaterialData};
+if(typeof module!=="undefined")module.exports={officialLawURL,lawHeading,splitLawActs,mergeLinkedMaterial,clearMaterialData,restoreMaterialData,constitutionSource,preferredLawSource,CF_CAMARA,ADCT_CAMARA};

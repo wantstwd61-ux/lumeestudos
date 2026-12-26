@@ -485,3 +485,4 @@ aside .brand{display:flex;align-items:center;gap:8px}aside .brand img{width:40px
 .dark .danger-action{color:#ff99a1}
 .material-recovery{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 14px;background:#d4971115;border:1px solid var(--line);border-radius:11px;margin:14px 0;color:var(--ink)}
 .law-filter label{margin:12px 0 0;min-width:min(400px,100%);color:var(--dim);font-size:13px}
+.law-breadcrumb{font-size:12px;color:var(--dim);font-weight:600;margin:-5px 0 12px;line-height:1.5}
