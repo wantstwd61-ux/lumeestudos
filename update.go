@@ -3,8 +3,10 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -16,6 +18,20 @@ import (
 var repo, version string
 var installing sync.Mutex
 var client = http.Client{Timeout: 3 * time.Minute}
+var updateMetadataClient = http.Client{Timeout: 20 * time.Second}
+
+func metadataError(status int, err error) string {
+ if err != nil {
+  var dns *net.DNSError
+  if errors.As(err,&dns) { return "Não foi possível localizar api.github.com (DNS). Confira a conexão e o acesso ao GitHub no navegador." }
+  var netErr net.Error
+  if errors.As(err,&netErr) && netErr.Timeout() { return "Tempo de resposta do GitHub esgotado. Tente novamente ou abra a página de releases." }
+  return "Falha de conexão com api.github.com. Confira o acesso ao GitHub no navegador."
+ }
+ if status==403 || status==429 { return fmt.Sprintf("GitHub recusou ou limitou a consulta (HTTP %d). Tente mais tarde.",status) }
+ if status==404 { return "GitHub não encontrou a release pública (HTTP 404). Confira o endereço na página de releases." }
+ return fmt.Sprintf("Consulta ao GitHub falhou (HTTP %d).",status)
+}
 
 func update(w http.ResponseWriter, mode, body string) {
 	fail := func() {
@@ -25,9 +41,13 @@ func update(w http.ResponseWriter, mode, body string) {
 		http.Error(w, "Canal de atualização ainda não configurado.", 503)
 		return
 	}
-	res, err := client.Get("https://api.github.com/repos/" + repo + "/releases/latest")
+	req, err := http.NewRequest("GET", "https://api.github.com/repos/" + repo + "/releases/latest", nil)
+	if err != nil { fail(); return }
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "LumeEstudos/"+version)
+	res, err := updateMetadataClient.Do(req)
 	if err != nil {
-		fail()
+		http.Error(w, metadataError(0,err),502)
 		return
 	}
 	defer res.Body.Close()
@@ -39,8 +59,12 @@ func update(w http.ResponseWriter, mode, body string) {
 			URL          string `json:"browser_download_url"`
 		}
 	}
-	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&rel) != nil || !validTag(rel.Tag) {
-		fail()
+	if res.StatusCode != 200 {
+		http.Error(w,metadataError(res.StatusCode,nil),502)
+		return
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&rel) != nil || !validTag(rel.Tag) {
+		http.Error(w,"Resposta do GitHub inválida ou versão não reconhecida.",502)
 		return
 	}
 	if !newer(rel.Tag, version) {
@@ -93,7 +117,7 @@ func update(w http.ResponseWriter, mode, body string) {
 		go func() { time.Sleep(time.Second); os.Exit(0) }()
 		return
 	}
-	fail()
+	http.Error(w,"A release não contém um instalador Windows válido.",502)
 }
 func parseTag(s string) (n [3]int, ok bool) {
 	_, err := fmt.Sscanf(s, "v%d.%d.%d", &n[0], &n[1], &n[2])

@@ -29,6 +29,8 @@ jobs:
           go run github.com/akavel/rsrc -ico Lume.ico -arch amd64 -o logo_windows_amd64.syso
           node --check ui/a.js
           node --check ui/edital.js
+          node --check ui/material.js
+          node material_test.cjs
           node edital_test.cjs
           go test ./...
           sed -i "s/Lume · 0.3.0/Lume · ${TAG#v}/" ui/a.js

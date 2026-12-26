@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {articleHeading,parseMaterial,makeMaterialRows}=require('./ui/material.js');
+const law='LEI DE TESTE\r\nArt. 1º Texto integral.\r\n§ 1º Parágrafo.\r\nI - inciso;\r\na) alínea.\r\nCitação ao Art. 99 na mesma linha.\r\nArt. 2-A Outro texto.\r\nParágrafo único. Conteúdo.\r\nArtigo 3. Último artigo.';
+const rows=parseMaterial(law);
+assert.deepEqual(rows.map(r=>r.article),['Art. 1º','Art. 2-A','Art. 3']);
+assert.ok(rows[0].text.startsWith('LEI DE TESTE'));
+assert.ok(rows[0].text.includes('§ 1º Parágrafo.\nI - inciso;\na) alínea.'));
+assert.ok(rows[0].text.includes('Citação ao Art. 99 na mesma linha.'));
+assert.equal(rows.map(r=>r.text).join('\n'),law.replace(/\r\n/g,'\n'));
+assert.equal(articleHeading('Art. 1.234º-B Exemplo.'),'Art. 1.234º-B');
+assert.equal(articleHeading('Nos termos do Art. 5º.'),'');
+assert.equal(parseMaterial('Texto sem numeração').length,1);
+let i=0;
+const created=makeMaterialRows(law,'Penal','Lei de teste',()=>String(++i),'hoje',1,s=>s.replaceAll('<','&lt;'));
+assert.ok(created.every(r=>r.p===2&&r.kind==='Lei seca'&&r.m==='Penal'&&r.lawName==='Lei de teste'&&r.articleComment===''&&r.notes.length===0));
+assert.equal(created[1].title,'Art. 2-A');
+assert.notEqual(created[0].notes,created[1].notes);
+console.log('Importação de artigos com parágrafos, incisos, alíneas, numeração e preservação literal: OK');

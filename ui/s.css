@@ -441,3 +441,35 @@ a {
 }
 aside .brand{display:flex;align-items:center;gap:8px}aside .brand img{width:40px;height:40px;filter:none}.assistantMark{width:54px;height:54px;filter:none!important}.assistant h2{margin:0}.assistant .chatlog{max-height:48vh;overflow:auto;padding:10px;min-height:140px}.message{max-width:92%;margin:12px 0;padding:14px 17px;border-radius:18px;background:var(--bg)}.message.user{margin-left:auto;background:#1269df16;border:1px solid #147ddd30}.message small{display:block;margin-bottom:8px}.assistant textarea{width:100%}.assistant input,.assistant select{width:100%}.assistant .text{white-space:pre-wrap;overflow-wrap:anywhere}.assistant a{font-size:14px}
 .editalRange label{flex:1;min-width:94px;margin:0}.editalRange input{width:100%}.editalPreview{max-height:48vh;overflow:auto;padding:4px}.editalGroup{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.editalGroup summary{display:list-item;line-height:1.6}.editalGroup input[type=checkbox]{vertical-align:middle}.editalGroup textarea{width:100%;font-size:14px}.editalWarning{background:#edb54820;color:var(--ink);border-left:3px solid #d49711;padding:8px 12px;border-radius:8px}.editalRaw{white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px}.editalRange button{margin-top:12px}
+
+/* Law-reading workspace: distinct Lume article cards and always-visible notes. */
+.law-card{padding:24px 26px 17px;border:1px solid var(--line);border-top:3px solid #3281d4;border-radius:16px;margin:15px 0;box-shadow:0 3px 14px #20355808}
+.law-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.law-card-header h3{margin:4px 0 0;letter-spacing:-.025em;font-size:22px;color:var(--ink)}
+.law-source{font-size:12px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.055em}
+.article-subtitle{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:var(--dim);margin-top:5px}
+.law-tag{font-size:12px;padding:5px 9px;border-radius:8px;background:#e9a82b20;color:var(--ink);font-weight:600;flex-shrink:0;max-width:44%;overflow-wrap:anywhere}
+.law-text{line-height:1.78;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin:0 0 18px}
+.law-text p{margin:.55em 0}
+.article-annotations{border-top:1px solid var(--line);padding-top:12px}
+.article-note{border:1px solid color-mix(in srgb,var(--tone) 20%,var(--line));border-left:3px solid var(--tone);border-radius:9px;background:color-mix(in srgb,var(--tone) 9%,var(--card));padding:12px 14px;margin:0 0 9px}
+.note-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:5px;font-size:14px}
+.note-heading strong{color:color-mix(in srgb,var(--tone) 70%,var(--ink));font-weight:700}
+.note-heading span{font-weight:600}
+.article-note .text{line-height:1.58;font-size:calc(var(--size,16px) - 1px)}
+.article-note .controls{margin-top:7px;justify-content:flex-end;gap:5px}
+.article-note .controls button,.law-controls button{font-size:12px;padding:5px 10px;background:transparent;color:var(--dim)}
+.article-comment-editor label{font-size:13px;font-weight:650;color:var(--ink);margin:4px 0 5px}
+.article-comment{width:100%;min-height:72px;line-height:1.5;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:11px 13px}
+.article-comment:focus{outline:2px solid #3281d450;outline-offset:1px;background:var(--card)}
+.comment-actions{gap:6px;margin-top:6px}
+.comment-actions .note-action{font-size:12px;padding:6px 10px;border:1px solid var(--line);background:var(--card);border-radius:8px;color:var(--blue)}
+.comment-actions .note-action:hover{background:#3385ff18}
+.law-controls{margin-top:12px;border-top:1px solid var(--line);padding-top:7px}
+.article-comment-print{display:none;white-space:pre-wrap}
+.material-preview{max-height:35vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.reading .article-comment-editor{display:none}
+.reading .article-comment-print:not(:empty){display:block;border-left:3px solid #758198;padding:9px 12px;margin-top:10px}
+.reading .article-comment-print:not(:empty)::before{content:"Meus comentários";display:block;font-weight:700;margin-bottom:3px}
+@media(max-width:950px){.law-card{padding:16px}.law-card-header h3{font-size:20px}}
+@media print{.article-comment-editor{display:none!important}.article-comment-print:not(:empty){display:block;white-space:pre-wrap;border-left:3px solid #758198;padding:7px 10px}.article-comment-print:not(:empty)::before{content:"Meus comentários";display:block;font-weight:700}.law-card{border-top:2px solid #3281d4;box-shadow:none}.article-note{break-inside:avoid}}

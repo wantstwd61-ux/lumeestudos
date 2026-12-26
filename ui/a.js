@@ -94,6 +94,7 @@ async function api(path, data = {}) {
 }
 window.onunhandledrejection = (e) => alert(e.reason.message);
 function save(refresh = true) {
+  clearTimeout(draftTimer); draftTimer = null;
   d.rev++;
   const data = JSON.stringify(d);
   $("statusbar").textContent = "Salvando…";
@@ -222,6 +223,30 @@ function study(i) {
   go(2, x.m, y?.id);
   if (!y) edit("", i);
 }
+function articleCommentChanged(i, value, saveNow=false) {
+  const x=find(i);if(!x)return;
+  const changed=(x.articleComment||"")!==value;
+  if(changed){x.articleComment=value;x.time=Date.now();const print=$(("comment-print-"+i));if(print)print.textContent=value;
+    clearTimeout(draftTimer);draftTimer=setTimeout(()=>save(false),500);
+    $("statusbar").textContent="Salvando comentário…";
+  }
+  if(saveNow&&draftTimer)save(false);
+}
+function complementaryBlock(x,n,j) {
+  const tone=colors[cats.indexOf(n.kind)]||"#5789c9";
+  return `<div class="article-note" style="--tone:${tone}"><div class="note-heading"><strong>${esc(n.kind||"Anotação")}</strong>${n.title?`<span>${esc(n.title)}</span>`:""}${n.tag?`<small>${esc(n.tag)}</small>`:""}</div><div class="text">${clean(n.body||"")}</div><div class="row controls">${btn("Editar",`edit('${x.id}','',${j})`)}${btn("↑",`move('${x.id}',${j})`)}</div></div>`;
+}
+function articleCard(x) {
+  const notes=x.notes||[], text=plain(x.body||""), number=x.article||x.key||articleHeading(text)||articleHeading(x.title);
+  const duplicate=x.title && (text.trimStart().startsWith(x.title)||x.title===number||x.title===x.lawName||x.source&&x.title.endsWith(" · "+number));
+  const law=x.lawName||d.sources.find(s=>s.id===x.source)?.name||"";
+  return `<article class="law-card" id="${esc(x.id)}"><div class="law-card-header"><div>${law?`<div class="law-source">${esc(law)}</div>`:""}<h3>${esc(number||x.title||"Lei seca")}${number&&!duplicate&&x.title?`<span class="article-subtitle">${esc(x.title)}</span>`:""}</h3></div>${x.tag?`<span class="law-tag">${esc(x.tag)}</span>`:""}</div>
+  <div class="text law-text">${clean(x.body||"")}</div>
+  <div class="article-annotations">${notes.map((n,j)=>complementaryBlock(x,n,j)).join("")}
+  <div class="article-comment-editor"><label for="comment-${esc(x.id)}">Meus comentários</label><textarea id="comment-${esc(x.id)}" class="article-comment" placeholder="Escreva suas observações sobre este artigo..." oninput="articleCommentChanged('${esc(x.id)}',this.value)" onchange="articleCommentChanged('${esc(x.id)}',this.value,true)">${esc(x.articleComment||"")}</textarea><div class="row comment-actions controls">${["Pegadinha","Macete","Jurisprudência","Doutrina","Erro","Esquema"].map(c=>btn("+ "+c,`edit('${x.id}','',${notes.length},'${c}')`,"note-action")).join("")}${btn("+ Outro bloco",`edit('${x.id}','',${notes.length})`,"note-action")}</div></div>
+  <div class="article-comment-print" id="comment-print-${esc(x.id)}">${esc(x.articleComment||"")}</div>
+  </div><div class="row controls law-controls">${btn("Editar artigo",`edit('${x.id}')`)}${btn("↑ Mover",`move('${x.id}')`)}${btn("Excluir",`trash('${x.id}')`,"end")}</div></article>`;
+}
 function records() {
   const mat = page == 2;
   if (mat && !subject) subject = subjects()[0];
@@ -236,7 +261,7 @@ function records() {
     (a
       .map(
         (x) =>
-          `<article id="${x.id}"><small>${esc(x.kind)} · ${esc(x.date)} ${x.grade ? " · Nota " + esc(x.grade) : ""}</small><h3>${x.tag ? `<span class=tag>${esc(x.tag)}</span> ` : ""}${esc(x.title)}</h3>${["question", "criteria", "answer", "feedback"].map((k, i) => (x[k] ? `<details open><summary>${["Proposta", "Edital e espelho", "Resposta", "Correção"][i]}</summary><div class=text>${esc(x[k])}</div></details>` : "")).join("")}<div class=text>${clean(x.body)}</div>${x.notes.map((n, j) => `<details open class=box style="--tone:${colors[cats.indexOf(n.kind)] || "#5789c9"}"><summary>${esc([n.kind, n.title, n.tag].filter(Boolean).join(" · "))}</summary><div class=text>${clean(n.body)}</div><div class=controls>${btn("Editar", `edit('${x.id}','',${j})`)} ${btn("↑", `move('${x.id}',${j})`)}</div></details>`).join("")}<div class="row controls">${btn("Editar", `edit('${x.id}')`)}${btn("+ Bloco", `edit('${x.id}','',${x.notes.length})`)}${mat ? btn("↑", `move('${x.id}')`) : btn("Nova tentativa", `retry('${x.id}')`) + btn("Corrigir com IA", `correct('${x.id}')`)}${btn("Excluir", `trash('${x.id}')`, "end")}</div></article>`,
+          mat && x.kind === "Lei seca" ? articleCard(x) : `<article id="${x.id}"><small>${esc(x.kind)} · ${esc(x.date)} ${x.grade ? " · Nota " + esc(x.grade) : ""}</small><h3>${x.tag ? `<span class=tag>${esc(x.tag)}</span> ` : ""}${esc(x.title)}</h3>${["question", "criteria", "answer", "feedback"].map((k, i) => (x[k] ? `<details open><summary>${["Proposta", "Edital e espelho", "Resposta", "Correção"][i]}</summary><div class=text>${esc(x[k])}</div></details>` : "")).join("")}<div class=text>${clean(x.body)}</div>${x.notes.map((n, j) => `<details open class=box style="--tone:${colors[cats.indexOf(n.kind)] || "#5789c9"}"><summary>${esc([n.kind, n.title, n.tag].filter(Boolean).join(" · "))}</summary><div class=text>${clean(n.body)}</div><div class=controls>${btn("Editar", `edit('${x.id}','',${j})`)} ${btn("↑", `move('${x.id}',${j})`)}</div></details>`).join("")}<div class="row controls">${btn("Editar", `edit('${x.id}')`)}${btn("+ Bloco", `edit('${x.id}','',${x.notes.length})`)}${mat ? btn("↑", `move('${x.id}')`) : btn("Nova tentativa", `retry('${x.id}')`) + btn("Corrigir com IA", `correct('${x.id}')`)}${btn("Excluir", `trash('${x.id}')`, "end")}</div></article>`,
       )
       .join("") ||
       `<article>${mat ? "Adicione um assunto ou importe uma lei." : "Cadastre uma proposta, um modelo ou uma resposta."}</article>`)
@@ -355,47 +380,28 @@ function renameSubject() {
 function bulk() {
   let p = page;
   popup(
-    p == 1 ? "Tópicos · " + exam : "Importar material",
+    p == 1 ? "Tópicos · " + exam : "Importar lei seca",
     field("mat", "Matéria", subject) +
+      (p===2?field("lawName","Nome da lei (opcional)"):"")+
       fileInput("raw") +
-      field(
-        "raw",
-        p == 1
-          ? "Confira antes de salvar. Um tópico por linha."
-          : "Confira o texto. Inicie cada artigo em uma nova linha.",
-        "",
-        true,
-      ),
+      field("raw",p===1?"Confira antes de salvar. Um tópico por linha.":"Cole a lei ou importe um arquivo. Inicie os artigos em linhas separadas. Parágrafos, incisos e alíneas serão mantidos.", "", true)+
+      (p===2?`<div class="row">${btn("Ver prévia dos artigos","previewMaterial()")}</div><div id="materialPreview" aria-live="polite"></div>`:""),
     () => {
-      let m = val("mat"),
-        t = val("raw");
+      let m = val("mat"), t = val("raw");
       if (!m || !t) return false;
-      let list = t
-        .split(p == 1 ? /\n/ : /\n(?=\s*art[.]?\s*\d)/i)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (!confirm(`Adicionar ${list.length} registros em ${m}?`)) return false;
-      for (let s of list)
-        d.rows.push({
-          p,
-          m,
-          id: id(),
-          ...(p == 1
-            ? { exam, title: s }
-            : {
-                title: s.slice(0, 65),
-                body: esc(s),
-                kind: "Lei seca",
-                notes: [],
-                date: now(),
-                time: Date.now(),
-              }),
-        });
-      subject = m;
-      filter = "";
+      let list = p===1?t.split(/\n/).map(s=>s.trim()).filter(Boolean):makeMaterialRows(t,m,val("lawName"),id,now(),Date.now(),esc);
+      if (!list.length) return false;
+      if (!confirm(`Adicionar ${list.length} registros em ${m}? Os existentes serão mantidos.`)) return false;
+      if(p===1)for(let title of list)d.rows.push({p,m,id:id(),exam,title});
+      else d.rows.push(...list);
+      subject = m;filter = "";
     },
   );
 }
+function previewMaterial(){
+ const items=parseMaterial(val("raw"));$("materialPreview").innerHTML=items.length?`<p><b>${items.length} registro(s) identificado(s)</b></p><div class="material-preview">${items.map(it=>`<details><summary>${esc(it.article||"Texto integral")}</summary><div class="text">${esc(it.text)}</div></details>`).join("")}</div>`:"<p>Adicione texto para visualizar a prévia.</p>";
+}
+
 function types() {
   return page == 3
     ? ["Peça prática", "Questão discursiva", "Modelo de peça"]
@@ -434,10 +440,10 @@ function picture(f) {
     r.readAsDataURL(f);
   }
 }
-function edit(i = "", topic = "", j) {
+function edit(i = "", topic = "", j, preset = "") {
   const parent = find(i),
     block = j !== undefined,
-    x = (block ? parent.notes[j] : parent) || {},
+    x = (block ? (parent.notes||[])[j] : parent) || {},
     practice = page > 2 && !block,
     top = page == 1;
   popup(
@@ -449,7 +455,7 @@ function edit(i = "", topic = "", j) {
           ? "Treino · " + pages[page]
           : "Material de estudo",
     (!top
-      ? `<select id=kind>${opts(practice ? types() : cats, x.kind || (block ? "Anotação" : "Lei seca"))}</select>`
+      ? `<select id=kind>${opts(practice ? types() : cats, x.kind || (block ? preset || "Anotação" : "Lei seca"))}</select>`
       : "") +
       (!block && !practice ? field("mat", "Matéria", x.m || subject) : "") +
       field("title", "Título", x.title || find(topic)?.title) +
@@ -475,7 +481,7 @@ function edit(i = "", topic = "", j) {
         : `<h3>${practice ? "Anotações e modelos" : "Conteúdo"}</h3>` +
           editor(x.body) +
           btn("Inserir roteiro", "outline()")) +
-      (block && parent.notes[j]
+      (block && (parent.notes||[])[j]
         ? btn("Excluir bloco", `removeNote('${i}',${j})`)
         : ""),
     () => {
@@ -495,7 +501,7 @@ function edit(i = "", topic = "", j) {
         for (let k of ["question", "criteria", "answer", "feedback", "grade"])
           data[k] = val(k);
       if (block) {
-        parent.notes[j] = data;
+        (parent.notes??=[])[j] = data;
         parent.time = Date.now();
         return;
       }
@@ -746,6 +752,8 @@ function word() {
   el.querySelectorAll("input[type=checkbox]").forEach((e) =>
     e.replaceWith(e.checked ? "✓" : "□"),
   );
+  el.querySelectorAll(".article-comment-editor").forEach(e=>e.remove());
+  el.querySelectorAll(".article-comment-print").forEach(e=>{if(e.textContent.trim())e.insertAdjacentHTML("afterbegin","<b>Meus comentários:</b> ");else e.remove()});
   el.querySelectorAll(".controls,button,select").forEach((e) => e.remove());
   download(
     "Lume.doc",
@@ -753,7 +761,7 @@ function word() {
   );
 }
 function settings() {
-  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}</article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
+  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}<p><a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest" target="_blank" rel="noreferrer">Abrir página de releases no GitHub</a></p></article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
 }
 async function start() {
   d = JSON.parse(await api("load"));
@@ -793,6 +801,7 @@ start();
 async function quitApp() {
   if (error) return alert("Exporte um backup primeiro.");
   if (confirm("Encerrar o Lume em todas as janelas?")) {
+    if(draftTimer)save(false);
     await queue;
     if (!error) {
       await api("quit");
@@ -836,6 +845,7 @@ async function checkUpdate(button) {
     status.textContent = "Disponível " + tag;
     if (!confirm("Instalar " + tag + "? Feche outras janelas do Lume e exporte um backup antes de confirmar. O Lume vai encerrar e abrir o instalador.")) return;
     document.body.inert = true;
+    if(draftTimer)save(false);
     await queue;
     if (error) throw Error("Falha ao salvar. Exporte um backup antes de atualizar.");
     status.textContent = "Baixando e verificando o instalador…";

@@ -7,3 +7,5 @@ Para migrar da versão 0.1, exporte o backup, encerre pelos Ajustes e instale a 
 0.4.0: importação em lote de PDF do edital, prévia editável por matéria, intervalo de páginas, seleção de matérias por cargo, opção de organização via IA com consentimento e mesclagem de itens sem sobrescrever progresso. Testes: node edital_test.cjs e teste local de PDF em Chromium.
 
 0.5.0: Sign in with ChatGPT oficial (dynamic registration, OAuth + PKCE, OIDC, escopos de uso do plano, refresh e revogação), credenciais DPAPI separadas da base no Windows. Sem API key. Modelos via catálogo da conta, respostas SSE sem store. Escolha de cargo, conhecimentos comuns/específicos, observações registradas, prévia editável e mesclagem não destrutiva. Não testado com identidade real. Documentação: https://developers.openai.com/siwc/token-sharing-open-source/sign-in.
+
+0.6.0: visual de leitura da lei seca em cartões, parser local, prévia e nome opcional da lei, comentários autosalvos por artigo, blocos coloridos e atalhos de categoria, compatível com registros legados e fontes monitoradas. Testes JS do parser e validação visual/funcional com dados sintéticos.
