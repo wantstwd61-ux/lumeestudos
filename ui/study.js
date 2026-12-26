@@ -163,7 +163,7 @@ let materialArea="law",theorySelected="",theoryRange=null,theorySizePending="";
 function materialTabs(){
  return `<div class="study-tabs controls" role="group" aria-label="Áreas de material de estudo">${[["law","Legislação esquematizada"],["theory","Material teórico"],["review","Tabela de revisão"]].map(([key,label])=>btn(label,`switchStudyArea('${key}')`,materialArea===key?"active":"")).join("")}</div>`;
 }
-function switchStudyArea(area){if(draftTimer)save(false);materialArea=area;theorySelected="";filter="";materialLawFilter="";render()}
+function switchStudyArea(area){if(draftTimer)save(false);materialArea=area;if(area!=="law")document.body.classList.remove("reading");theorySelected="";filter="";materialLawFilter="";render()}
 function materialWorkspace(){return materialTabs()+ (materialArea==="theory"?theoryPage():materialArea==="review"?reviewPage():records())}
 function materialSubjectPicker(){
  if(!subject)subject=subjects()[0]||"";

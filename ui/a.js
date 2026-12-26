@@ -138,6 +138,7 @@ function go(p, m = "", i = "") {
   page = p;
   subject = m;
   if(p===2&&i&&find(i)?.p===2)materialArea="law";
+  if(p!==2||materialArea!=="law")document.body.classList.remove("reading");
   filter = "";materialLawFilter="";
   render();
   if(p===7)refreshChatAccount();
@@ -631,7 +632,7 @@ function materialClearRecovery(){
 }
 function clearMaterialPrompt(){
  const count=all(2).length;if(!count){alert("Não há materiais para limpar.");return}
- popup("Limpar todos os materiais de estudo",
+ popup("Limpar legislação esquematizada",
  `<p>Serão movidos para a lixeira <b>${count} registros da legislação esquematizada de todas as matérias</b>, incluindo comentários, jurisprudência, doutrina e demais blocos anteriores. Material teórico, tabelas de revisão, simulados, editais, checklists, treinos e fontes monitoradas serão preservados.</p>
  <p>Será solicitada a exportação de uma cópia antes da limpeza. Você também poderá restaurar a limpeza pela lixeira.</p>${field("clearMaterialConfirm","Digite LIMPAR para confirmar")}`,
  ()=>{

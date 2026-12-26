@@ -19,3 +19,5 @@ Para migrar da versão 0.1, exporte o backup, encerre pelos Ajustes e instale a 
 0.9.1: manifesto de release público com tag, tamanho e SHA-256 gerado no Actions, canal principal por URL oficial de asset fora da API REST, fallback API para compatibilidade, validação de redirecionamentos HTTPS e instalador, link manual. Sem tokens no aplicativo.
 
 0.10.0: registros locais p=8 simulados, p=9 material teórico, p=10 tabelas de revisão e p=11 datas de provas. Sem migração destrutiva; legislação p=2 mantida, integração com lixeira e pesquisa, contagem de dias civis, validação de totais/IDs, percentuais ponderados e frequência de tópicos, editor rico distinto de Word, tabelas manuais/estrutura delimitada/IA opcional com consentimento. Exclusão da lixeira não apaga backups. Testes unitários e interface simulada.
+
+0.10.1: ao sair da legislação em modo leitura, restaura os controles das novas áreas e esclarece o título da limpeza exclusiva de legislação.
