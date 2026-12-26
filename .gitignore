@@ -8,3 +8,6 @@
 *.bak
 dados.json
 session
+
+chatgpt-credentials.dat
+.chatgpt-*

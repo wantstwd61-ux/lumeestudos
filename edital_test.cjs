@@ -18,3 +18,16 @@ assert.equal(mergeEditalRows(rows,r.groups,'ANPD',()=>String(++i),'edital.pdf').
 assert.equal(mergeEditalRows(rows,r.groups,'Pernambuco',()=>String(++i),'edital.pdf').added,3);
 assert.equal(parseEditalPages(['2026\n1 Disposições preliminares']).groups.length,0);
 console.log('Parser, subitens, cargos, PDF tabular e preservação de checklists: OK');
+const {selectEditalCargo,editalCargoMatch,editalKind}=require('./ui/edital.js');
+const multiple=parseEditalPages(['CONTEÚDO PROGRAMÁTICO\nCONHECIMENTOS COMUNS\nPORTUGUÊS: 1 Texto.\nCARGO 2: DIREITO\nCONHECIMENTOS ESPECÍFICOS\nDIREITO PENAL: 1 Crimes.\nCARGO 20: INFORMÁTICA\nCONHECIMENTOS ESPECÍFICOS\nINFORMÁTICA: 1 Redes.']);
+assert.equal(multiple.groups.length,3);
+const chosen=selectEditalCargo(multiple.groups,'Cargo 2');
+assert.equal(chosen.matched,'CARGO 2: DIREITO');
+assert.deepEqual(chosen.groups.filter(g=>g.selected).map(g=>g.name),['PORTUGUÊS','DIREITO PENAL']);
+assert.equal(chosen.groups[2].excluded,true);
+assert.equal(editalCargoMatch('CARGO 20: INFORMÁTICA','2'),false);
+assert.equal(selectEditalCargo(multiple.groups,'desconhecido').matched,'');
+assert.equal(editalKind(chosen.groups[0]),'Comuns');
+let metadata=[];mergeEditalRows(metadata,chosen.groups.filter(g=>g.selected),'ANPD',()=>String(++i),'teste.pdf',{cargo:'Cargo 2',notes:'Minha observação'});
+assert.equal(metadata[0].editalNotes,'Minha observação');
+console.log('Seleção de cargo, conteúdos comuns e específicos, observações: OK');

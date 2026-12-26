@@ -8,26 +8,32 @@ import (
 )
 
 func TestAssistantBody(t *testing.T) {
-	p := assistantRequest{Key: "never-include-secret", Model: "test", Messages: []chatMessage{{Role: "user", Content: "pergunta"}}}
-	b, e := requestBody(p)
+	b, e := requestBody(assistantRequest{Model: "test", Messages: []chatMessage{{Role: "user", Content: "pergunta"}}})
 	if e != nil {
 		t.Fatal(e)
 	}
-	if strings.Contains(string(b), p.Key) {
-		t.Fatal("secret in payload")
-	}
 	var m map[string]any
 	json.Unmarshal(b, &m)
-	if m["store"] != false || m["model"] != "test" {
+	if m["store"] != false || m["stream"] != true || m["model"] != "test" || m["max_output_tokens"] != nil {
 		t.Fatal("invalid payload")
 	}
 }
 func TestAssistantRejectsInvalid(t *testing.T) {
-	for _, b := range []string{`{}`, `{"key":"secret","model":"model","messages":[{"role":"system","content":"bad"}]}`} {
+	for _, b := range []string{`{}`, `{"model":"m","messages":[{"role":"system","content":"bad"}]}`} {
 		w := httptest.NewRecorder()
-		assistant(w, []byte(b))
+		assistant(w, []byte(b), nil)
 		if w.Code != 400 {
-			t.Fatalf("expected 400: %d", w.Code)
+			t.Fatal(w.Code)
 		}
+	}
+}
+func TestStream(t *testing.T) {
+	s := "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Olá\"}\n\ndata: {\"type\":\"response.completed\"}\n"
+	v, e := readResponseStream(strings.NewReader(s))
+	if e != nil || v != "Olá" {
+		t.Fatal(v, e)
+	}
+	if _, e = readResponseStream(strings.NewReader(strings.Split(s, "data: {\"type\":\"response.completed\"}")[0])); e == nil {
+		t.Fatal("incomplete accepted")
 	}
 }

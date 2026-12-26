@@ -92,6 +92,7 @@ func main() {
 		}
 		return
 	}
+	account := newSIWC(dir)
 	url := "http://" + l.Addr().String()
 	secret := rand.Text()
 	var last atomic.Int64
@@ -153,11 +154,15 @@ func main() {
 		if mode == "ping" {
 			return
 		}
-		if mode == "assistant" {
-			assistant(w, b)
+		if strings.HasPrefix(mode, "chatgpt-") {
+			account.route(w, mode, b)
 			return
 		}
-		if mode == "law" || mode == "ai" {
+		if mode == "assistant" {
+			assistant(w, b, account)
+			return
+		}
+		if mode == "law" {
 			remote(w, mode, b)
 			return
 		}

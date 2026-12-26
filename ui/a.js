@@ -80,7 +80,6 @@ let d,
   filter = "",
   queue = Promise.resolve(),
   error = false,
-  apiKey = "",
   undo = [],
   draftTimer;
 async function api(path, data = {}) {
@@ -136,6 +135,7 @@ function go(p, m = "", i = "") {
   subject = m;
   filter = "";
   render();
+  if(p===7)refreshChatAccount();
   root.animate([{ opacity: 0.2, transform: "translateY(9px)" }, {}], {
     duration: matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 340,
   });
@@ -193,6 +193,7 @@ function checklist() {
   );
   return (
     `<div class=row>${btn("Importar edital (PDF)", "importEdital()", "primary")+btn("+ Adicionar tópicos", "bulk()")}${pick(["Todos", "Estudei", "Falta estudar", "Revisei", "Falta revisar"], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Expandir tudo", `document.querySelectorAll('details').forEach(e=>e.open=true)`)}</div>` +
+    ((d.editalImports||[]).some(i=>i.exam===exam)?`<article><details><summary>Importações e observações do edital</summary>${(d.editalImports||[]).filter(i=>i.exam===exam).slice().reverse().map(i=>`<p><b>${esc(i.cargo||"Cargo não informado")}</b> · ${esc(i.source)} · ${new Date(i.time).toLocaleDateString("pt-BR")}<br>${esc(i.notes||"Sem observações")} · ${i.added} novos tópicos</p>`).join("")}</details></article>`:"")+
     group(a)
       .map(
         (m, i) =>
@@ -556,13 +557,11 @@ function retry(i) {
 }
 async function correct(i) {
   let x = find(i);
-  if (!openAIKey && (!apiKey || !d.model)) return alert("Configure a chave OpenAI no Assistente ou Anthropic nos Ajustes.");
   if (!x.answer || !x.question || !x.criteria) return alert("Preencha proposta, resposta e critérios oficiais.");
-  const provider=openAIKey?"OpenAI":"Anthropic";
-  if(!confirm("Enviar proposta, critérios e resposta à "+provider+"? A API pode gerar cobrança."))return;
+  if(!confirm("Enviar proposta, critérios e resposta à OpenAI usando sua conta ChatGPT? O consumo conta no seu plano."))return;
   const content=JSON.stringify({concurso:pages[x.p],tipo:x.kind,proposta:x.question,criterios:x.criteria,resposta:x.answer});
   const instruction="Corrija segundo o edital e espelho apresentados. Avalie estrutura, cabimento, pedidos quando aplicáveis, fundamentação, conteúdo e linguagem. Dê nota estimada apenas quando os critérios são suficientes, explique pontos fortes, erros e sugestões e indique lacunas. Não invente critérios. ";
-  let a=openAIKey?await api("assistant",{key:openAIKey,model:d.openAIModel||"gpt-4.1-mini",messages:[{role:"user",content:instruction+content}]}):JSON.parse(await api("ai",{key:apiKey,model:d.model,text:content})).content.map(x=>x.text).join("\n");
+  let a=await runStudyAI([{role:"user",content:instruction+content}]);
   popup(
     "Avaliação estimada",
     field("result", "Confira antes de acrescentar à correção", a, true),
@@ -754,7 +753,7 @@ function word() {
   );
 }
 function settings() {
-  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}</article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Anthropic</h2>Chave apenas nesta sessão. A API pode gerar custos.<input type=password placeholder="Chave da API" autocomplete=off onchange="apiKey=this.value;this.value='';this.placeholder='Configurada nesta sessão'"><input placeholder="Identificador do modelo" value="${esc(d.model)}" onchange="d.model=this.value;save(false)"></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
+  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}</article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
 }
 async function start() {
   d = JSON.parse(await api("load"));
@@ -848,14 +847,50 @@ async function checkUpdate(button) {
   } finally { button.disabled = false; }
 }
 
-let openAIKey="", chatMessages=[], chatBusy=false, chatDraft="", lawContext="", chatStatus="";
+let accountState={profiles:[],active:"",sharing:false,pending:false}, accountModels=[], accountModel="", accountTimer, accountBusy=false, accountError="", chatMessages=[], chatBusy=false, chatDraft="", lawContext="", chatStatus="";
+async function refreshChatAccount(){
+ try{
+  const next=JSON.parse(await api("chatgpt-status"));
+  if(next.active!==accountState.active || !next.sharing){accountModels=[];accountModel="";chatMessages=[]}
+  accountState=next;
+  if(next.sharing&&!accountModels.length){
+   accountModels=JSON.parse(await api("chatgpt-models"));
+   accountModel=accountModels[0]?.slug||"";
+  }
+  accountError="";
+  if(next.sharing&&!d.chatgptPlanWelcome){d.chatgptPlanWelcome=true;save(false);if(page===7)alert("Você está usando seu plano ChatGPT. Os pedidos elegíveis do Lume consomem a franquia ou créditos do plano. Gerencie o uso nos ajustes do ChatGPT.")}
+ }catch(e){accountError=e.message}
+ clearTimeout(accountTimer);
+ if(accountState.pending)accountTimer=setTimeout(refreshChatAccount,1500);
+ if(page===7)render();
+}
+async function accountAction(action, id="", consent=false){
+ if(accountBusy||chatBusy)return;
+ accountBusy=true;
+ try{
+  if(action==="logout"&&!confirm("Desconectar esta conta do Lume?"))return;
+  await api("chatgpt-"+action,{id,consent});
+  if(action==="logout"||action==="select"){accountModels=[];accountModel="";chatMessages=[];chatDraft="";lawContext=""}
+  await refreshChatAccount();
+ }catch(e){accountError=e.message}
+ finally{accountBusy=false;if(page===7)render()}
+}
+async function runStudyAI(messages){
+ const state=JSON.parse(await api("chatgpt-status"));
+ if(!state.sharing)throw Error("Conecte sua conta na aba Assistente e autorize o uso do plano ChatGPT.");
+ if(state.active!==accountState.active||!accountModel){await refreshChatAccount()}
+ if(!accountModel)throw Error("Nenhum modelo disponível. Confira a conexão no Assistente.");
+ return await api("assistant",{model:accountModel,messages});
+}
 function assistantPage(){
- const model=d.openAIModel||"gpt-4.1-mini";
- return `<article class="assistant"><div class="row"><img class="assistantMark" src="lume.png" alt=""><div><h2>Estude com IA</h2><small>OpenAI · Conversa desta sessão</small></div></div>
- <details ${openAIKey?"":"open"}><summary>Configurar conexão</summary><p class="muted">A API tem cobrança própria. A chave fica apenas na memória desta janela e é enviada por HTTPS à OpenAI. O histórico da conversa atual acompanha cada solicitação.</p>
- <label>Chave da API<input type="password" autocomplete="off" placeholder="${openAIKey?"Chave configurada":"Cole sua chave OpenAI"}" oninput="openAIKey=this.value" onchange="this.value='';this.placeholder='Chave configurada'"></label>
- <label>Modelo<input value="${esc(model)}" onchange="d.openAIModel=this.value.trim();save(false)"></label>
- <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Gerenciar chaves na OpenAI ↗</a> · <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Abrir ChatGPT ↗</a>
+ const a=accountState, active=a.profiles.find(p=>p.id===a.active);
+ const controls=a.pending?btn("Cancelar autorização","accountAction('cancel')"):((!a.connected?btn("Continuar com ChatGPT",active?"accountAction('login',accountState.active)":"accountAction('login')","primary"):!a.sharing?btn("Autorizar uso do plano","accountAction('login',accountState.active,true)","primary"):btn("Reconectar","accountAction('login',accountState.active)"))+" "+(a.profiles.length?btn("Adicionar conta","accountAction('login')"):"")+" "+(a.connected?btn("Desconectar","accountAction('logout',accountState.active)"):""));
+ return `<article class="assistant"><div class="row"><img class="assistantMark" src="lume.png" alt=""><div><h2>Estude com IA</h2><small>ChatGPT · Conversa desta sessão</small></div></div>
+ <details open><summary>Conta ChatGPT</summary><p class=muted>Entre no navegador oficial da OpenAI e autorize o uso do seu plano elegível. Não é necessário inserir uma chave API. O uso compartilha os limites do ChatGPT; este aplicativo não acessa suas conversas anteriores.</p>
+ ${a.profiles.length?`<label>Conta<select onchange="accountAction('select',this.value)">${a.profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===a.active?"selected":""}>${esc(p.label)}</option>`).join("")}</select></label>`:""}
+ <p><b>${a.sharing?"Usando seu plano ChatGPT":a.connected?"Conta conectada, sem autorização de uso":a.pending?"Aguardando autorização no navegador":"Não conectado"}</b></p><div class=row>${controls}</div><p role=status class=muted>${esc(accountError||a.status||"")}</p>
+ ${a.sharing?`<label>Modelo<select onchange="accountModel=this.value">${accountModels.map(m=>`<option value="${esc(m.slug)}" ${m.slug===accountModel?"selected":""}>${esc(m.display_name||m.slug)}</option>`).join("")}</select></label>`:""}
+ <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Gerenciar uso no ChatGPT</a> · <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Abrir ChatGPT</a>
  </details><div class=chatlog>${chatMessages.length?chatMessages.map(m=>`<div class="message ${m.role}"><small>${m.role==="user"?"Você":"Assistente"}</small><div class=text>${esc(m.content)}</div>${m.role==="assistant"?btn("Copiar",`copyChat(${chatMessages.indexOf(m)})`):""}</div>`).join(""):"<p class=muted>Pergunte sobre um tema jurídico, peça uma tabela ou analise um dispositivo.</p>"}</div>
  <label>Fonte legislativa para consultar (opcional)<select onchange="lawContext=this.value"><option value="">Sem fonte anexada</option>${d.sources.map(s=>`<option value="${s.id}" ${lawContext===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label><p class=muted>Ao selecionar uma fonte, a comparação dos artigos alterados e o endereço oficial serão enviados junto com a mensagem. Nenhum outro material será enviado automaticamente.</p>
  <textarea id="chatDraft" placeholder="Escreva sua pergunta…" oninput="chatDraft=this.value">${esc(chatDraft)}</textarea><div class=row>${btn(chatBusy?"Aguarde…":"Enviar","sendChat()","primary")} ${btn("Analisar alterações","analyzeChanges()")} ${btn("Limpar conversa","clearChat()")} </div><p role=status class=muted>${esc(chatStatus)}</p></article>`;
@@ -879,15 +914,15 @@ async function analyzeChanges(){
 }
 async function sendChat(){
  if(chatBusy)return;
- if(!openAIKey||!chatDraft.trim()){chatStatus="Configure a chave e escreva uma pergunta.";render();return}
+ if(!accountState.sharing||!chatDraft.trim()){chatStatus="Conecte sua conta e escreva uma pergunta.";render();return}
  let content=chatDraft.trim(), context;
  try{context=analysisContext(selectedLaw())}catch(e){chatStatus=e.message;render();return}
  if(context)content+="\n\nFonte e comparação fornecidas pelo Lume:\n"+context;
- if(!confirm("Enviar esta mensagem, o histórico recente e a fonte selecionada (se houver) à API OpenAI? Pode haver cobrança."))return;
+ if(!confirm("Enviar esta mensagem, o histórico recente e a fonte selecionada (se houver) à OpenAI? O uso conta no seu plano."))return;
  chatBusy=true;chatStatus="Consultando a OpenAI…";render();
  try{
   let msg={role:"user",content}, history=[...chatMessages.slice(-18),msg];
-  let a=await api("assistant",{key:openAIKey,model:d.openAIModel||"gpt-4.1-mini",messages:history});
+  let a=await runStudyAI(history);
   chatMessages.push(msg,{role:"assistant",content:a});chatDraft="";chatStatus="Resposta recebida. Confira as fontes antes de alterar seu material.";
  }catch(e){chatStatus=e.message}
  finally{chatBusy=false;if(page===7)render()}
