@@ -77,22 +77,26 @@ func remote(w http.ResponseWriter, mode string, b []byte) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Write(data)
 }
+// Pasta de dados e porta local. Só compilações de teste trocam estes valores (-ldflags -X),
+// para nunca abrir a base real de estudos.
+var profile, port = "LumeEstudos", "38471"
+
 func main() {
 	dir, _ := os.UserConfigDir()
-	dir = filepath.Join(dir, "LumeEstudos")
+	dir = filepath.Join(dir, profile)
 	if os.MkdirAll(dir, 0700) != nil {
 		return
 	}
 	file := filepath.Join(dir, "dados.json")
 	ticket := filepath.Join(dir, "session")
-	l, e := net.Listen("tcp", "127.0.0.1:38471")
+	l, e := net.Listen("tcp", "127.0.0.1:"+port)
 	if e != nil {
 		if key, err := os.ReadFile(ticket); err == nil && len(key) == 26 {
-			launch(dir, "http://127.0.0.1:38471/start/"+string(key))
+			launch(dir, "http://127.0.0.1:"+port+"/start/"+string(key))
 		}
 		return
 	}
-	account := newSIWC(dir)
+	ai := newClaude(dir)
 	url := "http://" + l.Addr().String()
 	secret := rand.Text()
 	var last atomic.Int64
@@ -154,12 +158,12 @@ func main() {
 		if mode == "ping" {
 			return
 		}
-		if strings.HasPrefix(mode, "chatgpt-") {
-			account.route(w, mode, b)
+		if strings.HasPrefix(mode, "claude-") {
+			ai.route(w, mode)
 			return
 		}
 		if mode == "assistant" {
-			assistant(w, b, account)
+			assistant(r.Context(), w, b, ai)
 			return
 		}
 		if mode == "law-import" {
