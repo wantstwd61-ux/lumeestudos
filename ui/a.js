@@ -65,15 +65,15 @@ const pages = [
     "Esquema",
   ],
   colors = [
-    "#3475dd",
-    "#147ddd",
-    "#9657cb",
-    "#dc4049",
-    "#e6ae06",
-    "#f37b10",
-    "#19ac78",
-    "#758198",
-    "#03a8b8",
+    "#cb6932",
+    "#b55b35",
+    "#946448",
+    "#c74646",
+    "#bc841d",
+    "#d46a29",
+    "#16835f",
+    "#9a7864",
+    "#a65c35",
   ];
 let d,
   page = 0,
@@ -153,7 +153,7 @@ function go(p, m = "", i = "") {
       el.scrollIntoView({ block: "center" });
       el.animate(
         [
-          { outline: "3px solid #3595ff" },
+          { outline: "3px solid #df8b55" },
           { outline: "3px solid transparent" },
         ],
         1800,
@@ -246,7 +246,7 @@ function articleCommentChanged(i, value, saveNow=false, key="") {
   if(saveNow&&draftTimer)save(false);
 }
 function complementaryBlock(x,n,j) {
-  const tone=colors[cats.indexOf(n.kind)]||"#5789c9";
+  const tone=colors[cats.indexOf(n.kind)]||"#bb6c41";
   return `<div class="article-note" style="--tone:${tone}"><div class="note-heading"><strong>${esc(n.kind||"Anotação")}</strong>${n.title?`<span>${esc(n.title)}</span>`:""}${n.tag?`<small>${esc(n.tag)}</small>`:""}</div><div class="text">${clean(n.body||"")}</div><div class="row controls">${btn("Editar",`edit('${x.id}','',${j})`)}${btn("↑",`move('${x.id}',${j})`)}</div></div>`;
 }
 function provisionKeyLabel(key){
@@ -306,7 +306,7 @@ function records() {
     (a
       .map(
         (x) =>
-          mat && x.kind === "Lei seca" ? articleCard(x) : `<article id="${x.id}"><small>${esc(x.kind)} · ${esc(x.date)} ${x.grade ? " · Nota " + esc(x.grade) : ""}</small><h3>${x.tag ? `<span class=tag>${esc(x.tag)}</span> ` : ""}${esc(x.title)}</h3>${["question", "criteria", "answer", "feedback"].map((k, i) => (x[k] ? `<details open><summary>${["Proposta", "Edital e espelho", "Resposta", "Correção"][i]}</summary><div class=text>${esc(x[k])}</div></details>` : "")).join("")}<div class=text>${clean(x.body)}</div>${x.notes.map((n, j) => `<details open class=box style="--tone:${colors[cats.indexOf(n.kind)] || "#5789c9"}"><summary>${esc([n.kind, n.title, n.tag].filter(Boolean).join(" · "))}</summary><div class=text>${clean(n.body)}</div><div class=controls>${btn("Editar", `edit('${x.id}','',${j})`)} ${btn("↑", `move('${x.id}',${j})`)}</div></details>`).join("")}<div class="row controls">${btn("Editar", `edit('${x.id}')`)}${btn("+ Bloco", `edit('${x.id}','',${x.notes.length})`)}${mat ? btn("↑", `move('${x.id}')`) : btn("Nova tentativa", `retry('${x.id}')`) + btn("Corrigir com IA", `correct('${x.id}')`)}${btn("Excluir", `trash('${x.id}')`, "end")}</div></article>`,
+          mat && x.kind === "Lei seca" ? articleCard(x) : `<article id="${x.id}"><small>${esc(x.kind)} · ${esc(x.date)} ${x.grade ? " · Nota " + esc(x.grade) : ""}</small><h3>${x.tag ? `<span class=tag>${esc(x.tag)}</span> ` : ""}${esc(x.title)}</h3>${["question", "criteria", "answer", "feedback"].map((k, i) => (x[k] ? `<details open><summary>${["Proposta", "Edital e espelho", "Resposta", "Correção"][i]}</summary><div class=text>${esc(x[k])}</div></details>` : "")).join("")}<div class=text>${clean(x.body)}</div>${x.notes.map((n, j) => `<details open class=box style="--tone:${colors[cats.indexOf(n.kind)] || "#bb6c41"}"><summary>${esc([n.kind, n.title, n.tag].filter(Boolean).join(" · "))}</summary><div class=text>${clean(n.body)}</div><div class=controls>${btn("Editar", `edit('${x.id}','',${j})`)} ${btn("↑", `move('${x.id}',${j})`)}</div></details>`).join("")}<div class="row controls">${btn("Editar", `edit('${x.id}')`)}${btn("+ Bloco", `edit('${x.id}','',${x.notes.length})`)}${mat ? btn("↑", `move('${x.id}')`) : btn("Nova tentativa", `retry('${x.id}')`) + btn("Corrigir com IA", `correct('${x.id}')`)}${btn("Excluir", `trash('${x.id}')`, "end")}</div></article>`,
       )
       .join("") ||
       `<article>${mat ? "Adicione um assunto ou importe uma lei." : "Cadastre uma proposta, um modelo ou uma resposta."}</article>`)

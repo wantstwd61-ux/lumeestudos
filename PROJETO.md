@@ -21,3 +21,5 @@ Para migrar da versão 0.1, exporte o backup, encerre pelos Ajustes e instale a 
 0.10.0: registros locais p=8 simulados, p=9 material teórico, p=10 tabelas de revisão e p=11 datas de provas. Sem migração destrutiva; legislação p=2 mantida, integração com lixeira e pesquisa, contagem de dias civis, validação de totais/IDs, percentuais ponderados e frequência de tópicos, editor rico distinto de Word, tabelas manuais/estrutura delimitada/IA opcional com consentimento. Exclusão da lixeira não apaga backups. Testes unitários e interface simulada.
 
 0.10.1: ao sair da legislação em modo leitura, restaura os controles das novas áreas e esclarece o título da limpeza exclusiva de legislação.
+
+0.10.2: identidade visual branca e laranja pêssego em todas as áreas, destaque em laranja de maior contraste, tema escuro com tons quentes, logo original recolorida em SVG/PNG/ICO e ícones Windows. Cores semânticas de acertos e erros mantidas; cores escolhidas pelo usuário em documentos preservadas. Testes de paleta, contraste de combinações principais e interface local.

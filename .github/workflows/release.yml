@@ -30,6 +30,7 @@ jobs:
           node --check ui/a.js
           node --check ui/study.js
           node study_test.cjs
+          node theme_test.cjs
           node --check ui/edital.js
           node --check ui/material.js
           node material_test.cjs
