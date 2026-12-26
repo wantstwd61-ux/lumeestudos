@@ -80,39 +80,73 @@ let d,
   exam = "ANPD",
   subject = "",
   filter = "",
-  queue = Promise.resolve(),
-  error = false,
   undo = [],
   draftTimer, materialLawFilter="";
-async function api(path, data = {}) {
+async function api(path, data = {}, raw = JSON.stringify(data)) {
   const r = await fetch("/" + path, {
     method: "POST",
     headers: { "X-Lume": "1" },
-    body: JSON.stringify(data),
+    body: raw,
   });
   const t = await r.text();
-  if (!r.ok) throw Error(t);
+  if (!r.ok) throw Object.assign(Error(t.trim()), { status: r.status });
   return t;
 }
 window.onunhandledrejection = (e) => alert(e.reason.message);
+const saver = createSaver({
+  snapshot: (rev) => {
+    d.rev = rev;
+    return JSON.stringify(d);
+  },
+  send: (body) => api("save", null, body),
+  load: () => api("load"),
+  onState: showSaveState,
+});
 function save(refresh = true) {
   clearTimeout(draftTimer); draftTimer = null;
-  d.rev++;
-  const data = JSON.stringify(d);
-  $("statusbar").textContent = "Salvando…";
-  queue = queue
-    .then(async () => {
-      if (error) return;
-      await api("save", JSON.parse(data));
-      $("statusbar").textContent = "Salvo neste dispositivo";
-    })
-    .catch((e) => {
-      error = true;
-      $("statusbar").textContent = "Falha ao salvar";
-      alert(e.message + " Exporte um backup nos Ajustes.");
-    });
+  saver.changed();
   if (refresh) render();
 }
+function showSaveState(state, reason) {
+  const alertBox = $("saveAlert"), key = state + reason;
+  $("statusbar").textContent = {
+    saved: "Salvo neste dispositivo",
+    saving: "Salvando…",
+    retrying: "Alterações não gravadas",
+    conflict: "Alterações não gravadas",
+  }[state];
+  if (state === "saved" || (state === "saving" && alertBox.hidden)) {
+    alertBox.hidden = true;
+    alertBox.dataset.key = "";
+    return;
+  }
+  // Mesmo aviso: não recriar, para manter o foco e não repetir a leitura em voz alta.
+  if (state === "saving" || alertBox.dataset.key === key) return;
+  alertBox.dataset.key = key;
+  alertBox.innerHTML =
+    state === "conflict"
+      ? `<div><strong>Esta janela parou de gravar</strong><p>Outra janela do Lume gravou alterações nos seus estudos. Para não apagar nada, o que você fizer aqui não será gravado até você escolher. Exporte sua cópia e depois carregue a versão gravada.</p></div><div class="row">${btn("Exportar minha cópia", "backup()", "primary")}${btn("Carregar versão gravada", "loadSavedVersion()")}</div>`
+      : `<div><strong>Suas últimas alterações ainda não foram gravadas</strong><p>Elas continuam nesta janela. Não feche o Lume. ${esc(saveFailureText(reason))}</p></div><div class="row">${btn("Tentar agora", "saver.retry()", "primary")}${btn("Exportar backup", "backup()")}</div>`;
+  alertBox.hidden = false;
+}
+function saveFailureText(reason) {
+  if (/^Limite/.test(reason)) return "A base passou do limite de 128 MB. Exporte um backup e remova imagens grandes.";
+  return "O Lume vai tentar de novo automaticamente.";
+}
+async function loadSavedVersion() {
+  if (!confirm("Carregar a versão gravada? As alterações não gravadas desta janela sairão da tela. Uma cópia delas será baixada antes.")) return;
+  const saved = JSON.parse(await api("load"));
+  if (!saved) throw Error("Não há versão gravada para carregar.");
+  backup();
+  clearTimeout(draftTimer); draftTimer = null;
+  d = saved;
+  saver.start(d.rev);
+  if (modal.open) modal.close();
+  go(0);
+}
+window.addEventListener("beforeunload", (e) => {
+  if (draftTimer || saver.unsaved()) e.preventDefault();
+});
 const find = (i) => d.rows.find((x) => x.id == i),
   all = (p) => d.rows.filter((x) => x.p == p),
   topics = () => all(1).filter((x) => x.exam == exam),
@@ -969,6 +1003,7 @@ function backup() {
   download("Lume-" + Date.now() + ".json", JSON.stringify(d));
 }
 async function recover(f) {
+  if (saver.state === "conflict") throw Error("Primeiro resolva o aviso no topo da tela: carregue a versão gravada e depois restaure o backup.");
   let b = JSON.parse(await f.text());
   if (
     b.version !== 1 ||
@@ -1016,6 +1051,7 @@ function settings() {
 }
 async function start() {
   d = JSON.parse(await api("load"));
+  saver.start(d?.rev);
   if (!d) {
     d = {
       version: 1,
@@ -1036,7 +1072,8 @@ async function start() {
     };
     save();
   } else render();
-  setInterval(() => api("ping"), 60000);
+  // Uma falha aqui não perde dados; a gravação tem aviso próprio.
+  setInterval(() => api("ping").catch(() => {}), 60000);
   setInterval(refreshCountdowns,60000);
   for (let s of [...d.sources]) await checkLaw(s);
   setInterval(async () => {
@@ -1051,14 +1088,12 @@ document.onkeydown = (e) => {
 };
 start();
 async function quitApp() {
-  if (error) return alert("Exporte um backup primeiro.");
   if (confirm("Encerrar o Lume em todas as janelas?")) {
     if(draftTimer)save(false);
-    await queue;
-    if (!error) {
-      await api("quit");
-      document.body.innerText = "Lume encerrado. Você pode fechar esta janela.";
-    }
+    await saver.retry();
+    if (saver.unsaved()) return alert("Há alterações não gravadas. Resolva o aviso no topo da tela antes de encerrar.");
+    await api("quit");
+    document.body.innerText = "Lume encerrado. Você pode fechar esta janela.";
   }
 }
 function outline() {
@@ -1098,8 +1133,8 @@ async function checkUpdate(button) {
     if (!confirm("Instalar " + tag + "? Feche outras janelas do Lume e exporte um backup antes de confirmar. O Lume vai encerrar e abrir o instalador.")) return;
     document.body.inert = true;
     if(draftTimer)save(false);
-    await queue;
-    if (error) throw Error("Falha ao salvar. Exporte um backup antes de atualizar.");
+    await saver.retry();
+    if (saver.unsaved()) throw Error("Há alterações não gravadas. Resolva o aviso no topo da tela antes de atualizar.");
     status.textContent = "Baixando e verificando o instalador…";
     if (await api("install", tag) !== "started") throw Error("Verifique novamente.");
     document.body.innerText = "Conclua a instalação no assistente do Windows e reabra o Lume.";

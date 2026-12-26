@@ -29,6 +29,8 @@ jobs:
           go run github.com/akavel/rsrc -ico Lume.ico -arch amd64 -o logo_windows_amd64.syso
           node --check ui/a.js
           node --check ui/study.js
+          node --check ui/save.js
+          node save_test.cjs
           node study_test.cjs
           node theme_test.cjs
           node --check ui/edital.js

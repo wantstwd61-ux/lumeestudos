@@ -61,3 +61,6 @@ Lixeira: excluir definitivamente um item ou esvaziar a lixeira exige digitar EXC
 
 Lume 0.10.2 — Identidade visual branca e laranja
 A interface usa branco quente, pêssego e laranja, incluindo a legislação, painéis, tabelas, botões, navegação e logo. O tema escuro continua disponível em tons quentes. Verde e vermelho mantêm o significado de acerto e erro. Nenhuma cor personalizada já salva nos documentos foi modificada. O instalador atualiza também os ícones do executável e atalhos; o Windows pode manter o ícone antigo temporariamente em cache.
+
+Lume 0.10.3 — Gravação mais segura
+Se uma gravação falhar, o Lume mantém suas alterações na janela, mostra um aviso no topo da tela e tenta gravar de novo automaticamente. Não feche o aplicativo enquanto o aviso estiver visível. Você também pode usar Tentar agora ou Exportar backup. Se outra janela do Lume tiver gravado alterações, esta janela para de gravar para não apagar nada: use Exportar minha cópia e depois Carregar versão gravada. Encerrar e atualizar o aplicativo só prossegue quando tudo estiver gravado. Continue usando uma janela por vez. O formato dos dados não mudou.

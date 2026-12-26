@@ -23,3 +23,5 @@ Para migrar da versão 0.1, exporte o backup, encerre pelos Ajustes e instale a 
 0.10.1: ao sair da legislação em modo leitura, restaura os controles das novas áreas e esclarece o título da limpeza exclusiva de legislação.
 
 0.10.2: identidade visual branca e laranja pêssego em todas as áreas, destaque em laranja de maior contraste, tema escuro com tons quentes, logo original recolorida em SVG/PNG/ICO e ícones Windows. Cores semânticas de acertos e erros mantidas; cores escolhidas pelo usuário em documentos preservadas. Testes de paleta, contraste de combinações principais e interface local.
+
+0.10.3: fila de gravação em ui/save.js. Falhas não interrompem as gravações seguintes: nova tentativa automática (2 s a 30 s) com o estado mais recente, conferência no disco quando a resposta se perde, conflito 409 mantido sem sobrescrever e aviso fixo com exportação e recarga. Encerrar e atualizar exigem tudo gravado. Sem mudança no formato, no servidor nem na validação de revisão. Testes: node save_test.cjs e interface com base fictícia.

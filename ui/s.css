@@ -612,3 +612,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .countdown-value span{margin-left:5px}
 input{accent-color:var(--accent)}
 .dark aside button img[src="lume.svg"]{filter:none}
+/* Aviso fixo de alterações não gravadas. */
+#saveAlert{position:sticky;top:84px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:12px 4%;padding:14px 18px;border:2px solid var(--primary);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px #35282026}
+#saveAlert[hidden]{display:none}
+#saveAlert>div:first-child{flex:1 1 260px;min-width:0}
+#saveAlert p{margin:4px 0 0}
+@media print{#saveAlert{display:none}}
