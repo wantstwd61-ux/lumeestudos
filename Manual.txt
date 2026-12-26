@@ -64,3 +64,9 @@ A interface usa branco quente, pêssego e laranja, incluindo a legislação, pai
 
 Lume 0.10.3 — Gravação mais segura
 Se uma gravação falhar, o Lume mantém suas alterações na janela, mostra um aviso no topo da tela e tenta gravar de novo automaticamente. Não feche o aplicativo enquanto o aviso estiver visível. Você também pode usar Tentar agora ou Exportar backup. Se outra janela do Lume tiver gravado alterações, esta janela para de gravar para não apagar nada: use Exportar minha cópia e depois Carregar versão gravada. Encerrar e atualizar o aplicativo só prossegue quando tudo estiver gravado. Continue usando uma janela por vez. O formato dos dados não mudou.
+
+Lume 0.11.0 — IA com o Claude
+O Lume passou a usar o Claude no lugar do ChatGPT. As orientações sobre ChatGPT, OpenAI e chave OpenAI nas seções anteriores não valem mais.
+Requisitos: plano Claude pago (o gratuito não inclui o Claude Code) e o Claude Code, programa oficial da Anthropic, instalado no Windows. Em Assistente, siga as instruções de instalação e clique Entrar com minha conta Claude. O login acontece na janela do próprio Claude Code e no navegador. O Lume não recebe nem guarda sua senha.
+Uso: vale para Assistente, Corrigir com IA, Organizar com IA (edital), Revisar organização com Claude e Organizar com Claude. Antes de cada envio, o Lume pede confirmação e a Anthropic recebe somente o conteúdo indicado. O consumo conta nos limites do seu plano. Se o Claude Code estiver configurado com uma chave API, o Lume avisa, porque esse uso é cobrado à parte. O Claude responde só ao texto enviado: não lê arquivos, não executa comandos e não pesquisa na internet pelo Lume. Confira as respostas antes de usar.
+Conexão antiga: a credencial local do ChatGPT é apagada na primeira abertura. Para encerrar também o acesso concedido, remova o Lume nos ajustes da sua conta ChatGPT. Os dados de estudo não mudam de formato.
