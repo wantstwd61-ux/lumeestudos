@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {provisionBoundaries}=require('./ui/material.js');
+const romans=n=>{let s='';for(const [v,r] of [[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){n-=v;s+=r}return s};
+const law=['Art. 5º Texto do caput.',...Array.from({length:79},(_,i)=>romans(i+1)+' - conteúdo do inciso;'),'§ 1º Parágrafo de teste.','I – inciso dentro do parágrafo;','a) alínea;','§ 2º Outro parágrafo.','I — inciso de mesmo número.'].join('\n');
+const marked=provisionBoundaries(law);assert.equal(marked.length,83);
+assert.equal(marked[0].key,'inc:I');assert.equal(marked[78].key,'inc:LXXIX');
+assert.deepEqual(marked.slice(-4).map(x=>x.key),['par:1','par:1/inc:I','par:2','par:2/inc:I']);
+for(const m of marked)assert.match(law.slice(m.offset),/^(?:§|[IVXLCDM]+\s*[-–—])/);
+assert.deepEqual(provisionBoundaries('Art. 1º texto; I - primeiro; II - segundo.').map(x=>x.key),['inc:I','inc:II']);
+assert.deepEqual(provisionBoundaries('Art. 1º Lei IV - referência.\na) alínea\ni - minúscula').map(x=>x.key),[]);
+assert.deepEqual(provisionBoundaries('Art. 1º Teste.\nI - um\nI - repetido').map(x=>x.key),['inc:I','inc:I~2']);
+assert.equal(provisionBoundaries('Art. 2º Teste.\nParágrafo único. Texto.')[0].key,'par:unico');
+console.log('79 incisos, parágrafos, chaves independentes, alíneas e limites: OK');

@@ -223,10 +223,14 @@ function study(i) {
   go(2, x.m, y?.id);
   if (!y) edit("", i);
 }
-function articleCommentChanged(i, value, saveNow=false) {
+function articleCommentChanged(i, value, saveNow=false, key="") {
   const x=find(i);if(!x)return;
-  const changed=(x.articleComment||"")!==value;
-  if(changed){x.articleComment=value;x.time=Date.now();const print=$(("comment-print-"+i));if(print)print.textContent=value;
+  const old=key?(x.provisionComments||{})[key]||"":x.articleComment||"";
+  if(old!==value){
+    if(key){x.provisionComments??={};if(value)x.provisionComments[key]=value;else delete x.provisionComments[key]}
+    else x.articleComment=value;
+    x.time=Date.now();const print=$("comment-print-"+i+(key?"-"+key:""));if(print)print.textContent=value;
+    if(key&&print){const panel=print.closest(".provision-annotations"),count=(x.notes||[]).filter(n=>n.provisionKey===key).length+(value.trim()?1:0);if(panel){panel.classList.toggle("has-notes",count>0);panel.querySelector("summary span").textContent=count?count+" anotação(ões)":"+"}}
     clearTimeout(draftTimer);draftTimer=setTimeout(()=>save(false),500);
     $("statusbar").textContent="Salvando comentário…";
   }
@@ -236,17 +240,41 @@ function complementaryBlock(x,n,j) {
   const tone=colors[cats.indexOf(n.kind)]||"#5789c9";
   return `<div class="article-note" style="--tone:${tone}"><div class="note-heading"><strong>${esc(n.kind||"Anotação")}</strong>${n.title?`<span>${esc(n.title)}</span>`:""}${n.tag?`<small>${esc(n.tag)}</small>`:""}</div><div class="text">${clean(n.body||"")}</div><div class="row controls">${btn("Editar",`edit('${x.id}','',${j})`)}${btn("↑",`move('${x.id}',${j})`)}</div></div>`;
 }
+function provisionKeyLabel(key){
+ const parts=key.split("/"), inc=parts.find(p=>p.startsWith("inc:")),par=parts.find(p=>p.startsWith("par:"));
+ return [par?(par==="par:unico"?"Parágrafo único":"§ "+par.slice(4)):"",inc?"Inciso "+inc.slice(4):""].filter(Boolean).join(" · ")||key;
+}
+function annotationPanel(x,key="",label=""){
+ const notes=x.notes||[],value=key?(x.provisionComments||{})[key]||"":x.articleComment||"";
+ const selected=notes.map((n,j)=>({n,j})).filter(({n})=>(n.provisionKey||"")===key);
+ const target=x.id+(key?"-"+key:""),suffix=key?","+JSON.stringify(key):"";
+ const change=(now)=>esc(`articleCommentChanged(${JSON.stringify(x.id)},this.value,${now}${suffix})`);
+ const add=(category)=>`edit(${JSON.stringify(x.id)},'',${notes.length},${JSON.stringify(category)}${suffix})`;
+ const content=`<div class="article-annotations">${selected.map(({n,j})=>complementaryBlock(x,n,j)).join("")}
+ <div class="article-comment-editor"><label for="comment-${esc(target)}">Meus comentários${label?" · "+esc(label):""}</label><textarea id="comment-${esc(target)}" class="article-comment" placeholder="Escreva suas observações..." oninput="${change(false)}" onchange="${change(true)}">${esc(value)}</textarea><div class="row comment-actions controls">${["Pegadinha","Macete","Jurisprudência","Doutrina","Erro","Esquema"].map(c=>btn("+ "+c,add(c),"note-action")).join("")}${btn("+ Outro bloco",add(""),"note-action")}</div></div>
+ <div class="article-comment-print" id="comment-print-${esc(target)}">${esc(value)}</div></div>`;
+ if(!key)return content;
+ const count=selected.length+(value.trim()?1:0),open=count>0;
+ return `<details class="provision-annotations${open?" has-notes":""}" ${open?"open":""}><summary>Meus comentários${label?" · "+esc(label):""} <span>${count?count+" anotação(ões)":"+"}</span></summary>${content}</details>`;
+}
 function articleCard(x) {
   const notes=x.notes||[], text=plain(x.body||""), number=x.article||x.key||articleHeading(text)||articleHeading(x.title);
   const duplicate=x.title && (text.trimStart().startsWith(x.title)||x.title===number||x.title===x.lawName||x.source&&x.title.endsWith(" · "+number));
   const law=x.lawName||d.sources.find(s=>s.id===x.source)?.name||"";
-  const link=officialLawURL(x.lawURL||"");
+  const link=officialLawURL(x.lawURL||""),body=clean(x.body||"");
+  const provisions=number?splitProvisionHTML(body):[], keys=new Set(provisions.map(p=>p.key));
+  const savedKeys=new Set([...Object.keys(x.provisionComments||{}),...notes.map(n=>n.provisionKey).filter(Boolean)]);
+  const orphaned=[...savedKeys].filter(k=>!keys.has(k));
+  const layout=provisions.length?provisions.map(p=>p.key?`<section class="law-provision"><div class="text law-text">${p.html}</div>${annotationPanel(x,p.key,p.label)}</section>`:`<div class="text law-text">${p.html}</div>`).join(""):`<div class="text law-text">${body}</div>`;
   return `<article class="law-card" id="${esc(x.id)}"><div class="law-card-header"><div>${law?`<div class="law-source">${esc(law)}${link?` · <a href="${esc(link)}" target="_blank" rel="noreferrer">Fonte oficial</a>`:""}</div>`:""}<h3>${esc(number||x.title||"Lei seca")}${number&&!duplicate&&x.title?`<span class="article-subtitle">${esc(x.title)}</span>`:""}</h3></div>${x.tag?`<span class="law-tag">${esc(x.tag)}</span>`:""}</div>
-  ${x.lawStructure?.length?`<div class="law-breadcrumb">${x.lawStructure.map(k=>esc(k)).join(" › ")}</div>`:""}<div class="text law-text">${clean(x.body||"")}</div>
-  <div class="article-annotations">${notes.map((n,j)=>complementaryBlock(x,n,j)).join("")}
-  <div class="article-comment-editor"><label for="comment-${esc(x.id)}">Meus comentários</label><textarea id="comment-${esc(x.id)}" class="article-comment" placeholder="Escreva suas observações sobre este artigo..." oninput="articleCommentChanged('${esc(x.id)}',this.value)" onchange="articleCommentChanged('${esc(x.id)}',this.value,true)">${esc(x.articleComment||"")}</textarea><div class="row comment-actions controls">${["Pegadinha","Macete","Jurisprudência","Doutrina","Erro","Esquema"].map(c=>btn("+ "+c,`edit('${x.id}','',${notes.length},'${c}')`,"note-action")).join("")}${btn("+ Outro bloco",`edit('${x.id}','',${notes.length})`,"note-action")}</div></div>
-  <div class="article-comment-print" id="comment-print-${esc(x.id)}">${esc(x.articleComment||"")}</div>
-  </div><div class="row controls law-controls">${btn("Editar artigo",`edit('${x.id}')`)}${btn("↑ Mover",`move('${x.id}')`)}${btn("Excluir",`trash('${x.id}')`,"end")}</div></article>`;
+  ${x.lawStructure?.length?`<div class="law-breadcrumb">${x.lawStructure.map(k=>esc(k)).join(" › ")}</div>`:""}${layout}
+  ${orphaned.length?`<div class="provision-recovery"><h4>Anotações de dispositivos não localizados</h4><p>O texto pode ter mudado. Suas anotações anteriores continuam disponíveis.</p>${orphaned.map(k=>annotationPanel(x,k,provisionKeyLabel(k))).join("")}</div>`:""}
+  ${provisions.length?'<h4 class="general-comment-heading">Comentários gerais do artigo</h4>':""}${annotationPanel(x)}
+  <div class="row controls law-controls">${btn("Editar artigo",`edit('${x.id}')`)}${btn("↑ Mover",`move('${x.id}')`)}${btn("Excluir",`trash('${x.id}')`,"end")}</div></article>`;
+}
+function toggleReading(){
+ const reading=document.body.classList.toggle("reading");
+ if(reading)document.querySelectorAll(".provision-annotations.has-notes").forEach(e=>e.open=true);
 }
 function recordLaw(x){return x.lawName||d.sources.find(s=>s.id===x.source)?.name||""}
 function records() {
@@ -263,7 +291,7 @@ function records() {
     );
   if(mat&&lawNames.length){const byLaw=new Map();for(const x of a){const k=recordLaw(x);if(!byLaw.has(k))byLaw.set(k,[]);byLaw.get(k).push(x)}a=[...byLaw.values()].flat()}
   return (
-    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;materialLawFilter='';render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Adicionar material" : "+ Novo treino", mat?"materialImport()":"edit()", "primary")}${mat ? btn("Novo assunto manual", "edit()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", 'document.body.classList.toggle("reading")')}${mat?btn("Limpar materiais","clearMaterialPrompt()","danger-action"):""}</div>` +
+    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;materialLawFilter='';render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Adicionar material" : "+ Novo treino", mat?"materialImport()":"edit()", "primary")}${mat ? btn("Novo assunto manual", "edit()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", "toggleReading()")}${mat?btn("Limpar materiais","clearMaterialPrompt()","danger-action"):""}</div>` +
     (mat&&lawNames.length?`<div class="row law-filter"><label>Lei<select aria-label="Filtrar por lei" onchange="materialLawFilter=this.value;render()"><option value="">Todas as leis</option>${lawNames.map(n=>`<option value="${esc(n)}" ${materialLawFilter===n?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>`:"")+
     (mat?materialClearRecovery():"")+
     (a
@@ -648,7 +676,7 @@ function picture(f) {
     r.readAsDataURL(f);
   }
 }
-function edit(i = "", topic = "", j, preset = "") {
+function edit(i = "", topic = "", j, preset = "", provisionKey = "") {
   const parent = find(i),
     block = j !== undefined,
     x = (block ? (parent.notes||[])[j] : parent) || {},
@@ -656,7 +684,7 @@ function edit(i = "", topic = "", j, preset = "") {
     top = page == 1;
   popup(
     block
-      ? "Bloco complementar"
+      ? "Bloco complementar" + ((x.provisionKey||provisionKey) ? " · "+esc(provisionKeyLabel(x.provisionKey||provisionKey)) : "")
       : top
         ? "Editar tópico"
         : practice
@@ -709,6 +737,7 @@ function edit(i = "", topic = "", j, preset = "") {
         for (let k of ["question", "criteria", "answer", "feedback", "grade"])
           data[k] = val(k);
       if (block) {
+        const key=x.provisionKey||provisionKey;if(key)data.provisionKey=key;
         (parent.notes??=[])[j] = data;
         parent.time = Date.now();
         return;
@@ -738,7 +767,7 @@ function removeNote(i, j) {
 function restore(i) {
   let x = d.bin[i];
   if (x.parent && !find(x.parent)) return alert("Restaure o assunto primeiro.");
-  if (x.parent) find(x.parent).notes.push(x);
+  if (x.parent) (find(x.parent).notes??=[]).push(x);
   else {const copy={...x};delete copy.materialClearBatch;d.rows.push(copy);}
   d.bin.splice(i, 1);
   save();
@@ -748,6 +777,7 @@ function move(i, j) {
     k = j ?? a.indexOf(find(i)),
     l = k - 1;
   if (j == null) while (l >= 0 && (a[l].p != page || a[l].m != subject)) l--;
+  else while(l>=0&&(a[l].provisionKey||"")!==(a[k].provisionKey||""))l--;
   if (l >= 0) {
     [a[l], a[k]] = [a[k], a[l]];
     save();
@@ -960,6 +990,7 @@ function word() {
   el.querySelectorAll("input[type=checkbox]").forEach((e) =>
     e.replaceWith(e.checked ? "✓" : "□"),
   );
+  el.querySelectorAll(".provision-annotations").forEach(e=>{if(e.querySelector(".article-note")||e.querySelector(".article-comment-print")?.textContent.trim())e.open=true;else e.remove()});
   el.querySelectorAll(".article-comment-editor").forEach(e=>e.remove());
   el.querySelectorAll(".article-comment-print").forEach(e=>{if(e.textContent.trim())e.insertAdjacentHTML("afterbegin","<b>Meus comentários:</b> ");else e.remove()});
   el.querySelectorAll(".controls,button,select").forEach((e) => e.remove());
@@ -1146,3 +1177,7 @@ async function sendChat(){
  finally{chatBusy=false;if(page===7)render()}
 }
 async function verifyAll(){for(const s of [...d.sources])await checkLaw(s)}
+
+let printProvisionStates=[];
+window.addEventListener("beforeprint",()=>{printProvisionStates=[...document.querySelectorAll(".provision-annotations")].map(e=>[e,e.open]);for(const [e] of printProvisionStates)if(e.querySelector(".article-note")||e.querySelector(".article-comment-print")?.textContent.trim())e.open=true;});
+window.addEventListener("afterprint",()=>{for(const [e,open] of printProvisionStates)e.open=open;printProvisionStates=[];});

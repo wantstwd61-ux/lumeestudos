@@ -32,6 +32,7 @@ jobs:
           node --check ui/material.js
           node material_test.cjs
           node constitution_test.cjs
+          node provision_test.cjs
           node --check ui/lawimport.js
           node lawimport_test.cjs
           node edital_test.cjs

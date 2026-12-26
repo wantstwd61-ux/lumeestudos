@@ -99,3 +99,60 @@ function splitReviewedArticle(item,positions){
  const bounds=[0,...points,lines.length];return bounds.slice(0,-1).map((start,i)=>({...item,article:i?articleHeading(lines[start]):item.article,text:lines.slice(start,bounds[i+1]).join("\n"),review:"",splitAt:[]}));
 }
 if(typeof module!=="undefined")module.exports.splitReviewedArticle=splitReviewedArticle;
+
+// Stable labels use the legal hierarchy rather than the position of a line.
+// Incisos in distinct paragraphs cannot accidentally share the same annotations.
+function provisionBoundaries(text){
+ const marks=[],seen=new Map();let paragraph="";
+ const pattern=/(?:^|\n|;(?=[ \t\u00a0]+[IVXLCDM]+[ \t\u00a0]*[-–—−]))[^\S\n]*(?:(§\s*\d+(?:\s*[º°ªo])?(?:\s*[-–—]\s*[A-Z])?)(?=\s|[.:;–—-]|$)|(Parágrafo\s+único)(?=\s|[.:;–—-]|$)|([IVXLCDM]+)[ \t\u00a0]*[-–—−](?=\s|\p{L}))/giu;
+ for(const m of String(text).matchAll(pattern)){
+  if(m[3]&&m[3]!==m[3].toUpperCase())continue;
+  const offset=m.index+m[0].search(/[^\s;]/);
+  if(offset<0)continue;
+  let key,label;
+  if(m[1]||m[2]){
+   paragraph=m[2]?"par:unico":"par:"+m[1].replace(/^§\s*/,"").replace(/[º°ªo\s]/gi,"").replace(/[–—]/g,"-").toUpperCase();
+   key=paragraph;label=m[2]?"Parágrafo único":m[1].replace(/\s+/g," ");
+  }else{
+   key=(paragraph?paragraph+"/":"")+"inc:"+m[3];label="Inciso "+m[3];
+   if(paragraph)label+=(paragraph==="par:unico"?" · Parágrafo único":" · § "+paragraph.slice(4));
+  }
+  const count=(seen.get(key)||0)+1;seen.set(key,count);
+  if(count>1){key+="~"+count;label+=" (ocorrência "+count+")"}
+  marks.push({offset,key,label});
+ }
+ return marks;
+}
+// Use ranges on the sanitized HTML, not a reconstructed transcription. Formatting,
+// links, subitems and any non-recognized text remain part of the original article.
+function splitProvisionHTML(html){
+ const root=document.createElement("div");root.innerHTML=html;
+ let text="",nodes=[];
+ const block=new Set(["P","DIV","LI","H1","H2","H3","H4","H5","H6","TR","BLOCKQUOTE","SECTION","ARTICLE","CENTER","PRE"]);
+ function walk(n){
+  if(n.nodeType===3){nodes.push({start:text.length,end:text.length+n.data.length,node:n});text+=n.data;return}
+  if(n.nodeType!==1)return;
+  if(n.tagName==="BR"){text+="\n";return}
+  if(block.has(n.tagName))text+="\n";
+  for(const c of n.childNodes)walk(c);
+  if(block.has(n.tagName))text+="\n";
+ }
+ for(const c of root.childNodes)walk(c);
+ const marks=provisionBoundaries(text);
+ if(!marks.length)return [];
+ const boundaries=marks.map(m=>{const n=nodes.find(n=>m.offset>=n.start&&m.offset<n.end);return n?{...m,node:n.node,index:m.offset-n.start}:null}).filter(Boolean);
+ if(!boundaries.length)return [];
+ const result=[];
+ for(let i=-1;i<boundaries.length;i++){
+  const start=boundaries[i],end=boundaries[i+1],r=document.createRange();
+  if(start)r.setStart(start.node,start.index);else r.setStart(root,0);
+  if(end)r.setEnd(end.node,end.index);else r.setEnd(root,root.childNodes.length);
+  const out=document.createElement("div");out.append(r.cloneContents());
+  // cloneContents omits an enclosing common element. Restore its formatting.
+  let a=r.commonAncestorContainer;if(a.nodeType===3)a=a.parentElement;
+  while(a&&a!==root){const wrap=a.cloneNode(false);while(out.firstChild)wrap.append(out.firstChild);out.append(wrap);a=a.parentElement}
+  if(start||out.textContent.trim()||out.querySelector("img,table"))result.push({key:start?.key||"",label:start?.label||"",html:out.innerHTML});
+ }
+ return result;
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{provisionBoundaries,splitProvisionHTML});
