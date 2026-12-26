@@ -81,7 +81,7 @@ let d,
   queue = Promise.resolve(),
   error = false,
   undo = [],
-  draftTimer;
+  draftTimer, materialLawFilter="";
 async function api(path, data = {}) {
   const r = await fetch("/" + path, {
     method: "POST",
@@ -134,7 +134,7 @@ function go(p, m = "", i = "") {
   query.value = "";
   page = p;
   subject = m;
-  filter = "";
+  filter = "";materialLawFilter="";
   render();
   if(p===7)refreshChatAccount();
   root.animate([{ opacity: 0.2, transform: "translateY(9px)" }, {}], {
@@ -240,24 +240,32 @@ function articleCard(x) {
   const notes=x.notes||[], text=plain(x.body||""), number=x.article||x.key||articleHeading(text)||articleHeading(x.title);
   const duplicate=x.title && (text.trimStart().startsWith(x.title)||x.title===number||x.title===x.lawName||x.source&&x.title.endsWith(" · "+number));
   const law=x.lawName||d.sources.find(s=>s.id===x.source)?.name||"";
-  return `<article class="law-card" id="${esc(x.id)}"><div class="law-card-header"><div>${law?`<div class="law-source">${esc(law)}</div>`:""}<h3>${esc(number||x.title||"Lei seca")}${number&&!duplicate&&x.title?`<span class="article-subtitle">${esc(x.title)}</span>`:""}</h3></div>${x.tag?`<span class="law-tag">${esc(x.tag)}</span>`:""}</div>
+  const link=officialLawURL(x.lawURL||"");
+  return `<article class="law-card" id="${esc(x.id)}"><div class="law-card-header"><div>${law?`<div class="law-source">${esc(law)}${link?` · <a href="${esc(link)}" target="_blank" rel="noreferrer">Fonte oficial</a>`:""}</div>`:""}<h3>${esc(number||x.title||"Lei seca")}${number&&!duplicate&&x.title?`<span class="article-subtitle">${esc(x.title)}</span>`:""}</h3></div>${x.tag?`<span class="law-tag">${esc(x.tag)}</span>`:""}</div>
   <div class="text law-text">${clean(x.body||"")}</div>
   <div class="article-annotations">${notes.map((n,j)=>complementaryBlock(x,n,j)).join("")}
   <div class="article-comment-editor"><label for="comment-${esc(x.id)}">Meus comentários</label><textarea id="comment-${esc(x.id)}" class="article-comment" placeholder="Escreva suas observações sobre este artigo..." oninput="articleCommentChanged('${esc(x.id)}',this.value)" onchange="articleCommentChanged('${esc(x.id)}',this.value,true)">${esc(x.articleComment||"")}</textarea><div class="row comment-actions controls">${["Pegadinha","Macete","Jurisprudência","Doutrina","Erro","Esquema"].map(c=>btn("+ "+c,`edit('${x.id}','',${notes.length},'${c}')`,"note-action")).join("")}${btn("+ Outro bloco",`edit('${x.id}','',${notes.length})`,"note-action")}</div></div>
   <div class="article-comment-print" id="comment-print-${esc(x.id)}">${esc(x.articleComment||"")}</div>
   </div><div class="row controls law-controls">${btn("Editar artigo",`edit('${x.id}')`)}${btn("↑ Mover",`move('${x.id}')`)}${btn("Excluir",`trash('${x.id}')`,"end")}</div></article>`;
 }
+function recordLaw(x){return x.lawName||d.sources.find(s=>s.id===x.source)?.name||""}
 function records() {
   const mat = page == 2;
   if (mat && !subject) subject = subjects()[0];
+  const lawNames=mat?[...new Set(all(2).filter(x=>x.m===subject).map(recordLaw).filter(Boolean))]:[];
+  if(mat&&materialLawFilter&&!lawNames.includes(materialLawFilter))materialLawFilter="";
   let a = all(page)
     .filter((x) => !mat || x.m == subject)
+    .filter(x=>!mat||!materialLawFilter||recordLaw(x)===materialLawFilter)
     .filter(
       (x) =>
         !filter || x.kind == filter || x.notes?.some((n) => n.kind == filter),
     );
+  if(mat&&lawNames.length){const byLaw=new Map();for(const x of a){const k=recordLaw(x);if(!byLaw.has(k))byLaw.set(k,[]);byLaw.get(k).push(x)}a=[...byLaw.values()].flat()}
   return (
-    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Novo assunto" : "+ Novo treino", "edit()", "primary")}${mat ? btn("Importar texto", "bulk()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", 'document.body.classList.toggle("reading")')}</div>` +
+    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;materialLawFilter='';render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Adicionar material" : "+ Novo treino", mat?"materialImport()":"edit()", "primary")}${mat ? btn("Novo assunto manual", "edit()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", 'document.body.classList.toggle("reading")')}${mat?btn("Limpar materiais","clearMaterialPrompt()","danger-action"):""}</div>` +
+    (mat&&lawNames.length?`<div class="row law-filter"><label>Lei<select aria-label="Filtrar por lei" onchange="materialLawFilter=this.value;render()"><option value="">Todas as leis</option>${lawNames.map(n=>`<option value="${esc(n)}" ${materialLawFilter===n?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div>`:"")+
+    (mat?materialClearRecovery():"")+
     (a
       .map(
         (x) =>
@@ -378,7 +386,7 @@ function renameSubject() {
   }
 }
 function bulk() {
-  let p = page;
+  let p = page; if(p===2)return materialImport("text");
   popup(
     p == 1 ? "Tópicos · " + exam : "Importar lei seca",
     field("mat", "Matéria", subject) +
@@ -400,6 +408,121 @@ function bulk() {
 }
 function previewMaterial(){
  const items=parseMaterial(val("raw"));$("materialPreview").innerHTML=items.length?`<p><b>${items.length} registro(s) identificado(s)</b></p><div class="material-preview">${items.map(it=>`<details><summary>${esc(it.article||"Texto integral")}</summary><div class="text">${esc(it.text)}</div></details>`).join("")}</div>`:"<p>Adicione texto para visualizar a prévia.</p>";
+}
+
+let linkImportState=null;
+function materialImport(initial="text"){
+ const state={mode:initial,groups:[],candidates:[],errors:[],fetched:new Set(),busy:false};linkImportState=state;
+ popup("Adicionar material de estudo",
+ field("mat","Matéria",subject)+
+ `<div class="material-tabs" role="group" aria-label="Forma de importação"><button id="materialTextTab" type="button" onclick="switchMaterialTab('text')">Texto ou arquivo</button><button id="materialLinkTab" type="button" onclick="switchMaterialTab('link')">Link oficial</button></div>
+ <div id="materialTextPanel">${field("lawName","Nome da lei (opcional)")}${fileInput("raw")}${field("raw","Cole a lei ou importe um arquivo. Os artigos serão separados e os parágrafos mantidos.","",true)}${btn("Ver prévia dos artigos","previewMaterial()")}<div id="materialPreview" aria-live="polite"></div></div>
+ <div id="materialLinkPanel" hidden><label>Link da legislação (um por linha)<textarea id="materialLinks" placeholder="https://www.planalto.gov.br/..." rows="3"></textarea></label><p class="muted">Aceita texto HTML ou PDF com texto selecionável de fontes oficiais. Se a página listar leis, escolha os links encontrados para consultar.</p><div class="row">${btn("Buscar legislação","loadMaterialLinks()","primary")}</div><div id="linkImportResult" aria-live="polite"></div></div>`,
+ ()=>{
+  const m=val("mat");if(!m||state.busy)return false;
+  if(state.mode==="text"){
+   const list=makeMaterialRows(val("raw"),m,val("lawName"),id,now(),Date.now(),esc);
+   if(!list.length)return false;if(!confirm(`Adicionar ${list.length} registros em ${m}?`))return false;
+   d.rows.push(...list);
+  }else{
+   const groups=state.groups.filter(g=>g.name.trim()&&g.items.some(x=>x.selected&&x.text.trim()&&x.article));
+   if(!groups.length){alert("Busque e selecione leis e artigos na prévia.");return false}
+   const count=groups.reduce((n,g)=>n+g.items.filter(x=>x.selected&&x.text.trim()&&x.article).length,0);
+   if(!confirm(`Importar ${count} artigos de ${groups.length} leis em ${m}? Os dados existentes serão mantidos.`))return false;
+   const result=mergeLinkedMaterial(d.rows,groups,m,id,now(),Date.now(),esc);
+   alert(`${result.added} artigos adicionados; ${result.skipped} já existentes mantidos sem duplicação.`);
+  }
+  subject=m;filter="";materialLawFilter="";
+ });
+ switchMaterialTab(initial);
+}
+function switchMaterialTab(mode){
+ const s=linkImportState;if(!s||s.busy)return;
+ s.mode=mode;
+ $("materialTextPanel").hidden=mode!=="text";$("materialLinkPanel").hidden=mode!=="link";
+ for(const [k,v] of [["materialTextTab","text"],["materialLinkTab","link"]]){
+  $(k).classList.toggle("active",mode===v);$(k).setAttribute("aria-pressed",String(mode===v));
+ }
+}
+async function pdfLawText(base64){
+ const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+ const pdf=await import("./pdf.min.mjs");pdf.GlobalWorkerOptions.workerSrc="/pdf.worker.min.mjs";
+ const doc=await pdf.getDocument({data:bytes,isEvalSupported:false}).promise;
+ try{
+  let pages=[];for(let i=1;i<=doc.numPages;i++){const t=await(await doc.getPage(i)).getTextContent();pages.push(t.items.map(x=>x.str+(x.hasEOL?"\n":" ")).join(""))}
+  return pages.join("\n");
+ }finally{await doc.destroy()}
+}
+async function loadMaterialLinks(selected){
+ const s=linkImportState;if(!s||s.busy)return;
+ const raw=selected||val("materialLinks").split(/\n/).map(x=>x.trim()).filter(Boolean);
+ if(!raw.length||raw.length>12){alert("Informe de 1 a 12 links por consulta.");return}
+ const urls=[...new Set(raw.map(x=>officialLawURL(x)))];
+ if(urls.includes("")){alert("Use somente links HTTPS oficiais compatíveis.");return}
+ s.busy=true;s.errors=[];$("ok").disabled=true;renderLinkImport();
+ try{
+  for(const url of urls){
+   if(s!==linkImportState||!modal.open)return;
+   if(s.fetched.has(url))continue;
+   try{
+    const response=JSON.parse(await api("law-import",{url}));
+    const actual=officialLawURL(response.url);
+    if(!actual)throw Error("Destino não permitido.");
+    let text="",title="",links=[];
+    if(response.kind==="pdf"){text=await pdfLawText(response.content)}
+    else if(response.kind==="text"){text=response.content}
+    else if(response.kind==="html")({text,title,links}=extractOfficialHTML(response.content,actual));
+    else throw Error("Formato não reconhecido.");
+    if(s!==linkImportState||!modal.open)return;
+    const groups=buildImportedLaws(text,title||new URL(actual).pathname.split("/").pop(),actual);
+    for(const g of groups){
+     const again=s.groups.some(x=>x.url===g.url&&x.name===g.name&&x.items[0]?.article===g.items[0]?.article);
+     if(!again)s.groups.push(g);
+    }
+    if(!groups.length){
+     for(const l of links)if(!s.candidates.some(x=>x.url===l.url)&&!s.fetched.has(l.url))s.candidates.push({...l,selected:false});
+     if(!links.length)throw Error("Nenhum artigo reconhecido. Confira se a página contém o texto da lei ou um PDF pesquisável.");
+    }
+    s.fetched.add(url);s.fetched.add(actual);
+   }catch(e){s.errors.push(url+": "+e.message)}
+  }
+ }finally{if(s===linkImportState&&modal.open){s.busy=false;$("ok").disabled=false;renderLinkImport()}}
+}
+function renderLinkImport(){
+ const s=linkImportState,e=$("linkImportResult");if(!e||!s)return;
+ const candidates=s.candidates.filter(c=>!s.fetched.has(c.url));
+ const total=s.groups.reduce((n,g)=>n+g.items.filter(x=>x.selected).length,0);
+ e.innerHTML=`${s.busy?"<p class=muted>Consultando fontes oficiais…</p>":""}
+ ${s.errors.map(e=>`<p class=editalWarning>${esc(e)}</p>`).join("")}
+ ${candidates.length?`<h3>Leis encontradas na página</h3><p>Selecione os links que deseja consultar (até 12 por vez).</p><div class=material-preview>${candidates.map(c=>`<label class=link-choice><input type=checkbox ${c.selected?"checked":""} onchange="linkImportState.candidates[${s.candidates.indexOf(c)}].selected=this.checked"> ${esc(c.label)}</label>`).join("")}</div>${btn("Buscar leis selecionadas","loadMaterialLinks(linkImportState.candidates.filter(c=>c.selected&&!linkImportState.fetched.has(c.url)).map(c=>c.url))")}`:""}
+ ${s.groups.length?`<h3>Prévia: ${s.groups.length} lei(s) · <span id=linkCount>${total}</span> artigos selecionados</h3><p class=muted>Confira o texto oficial e a divisão dos artigos. Você pode editar os nomes, os textos e desmarcar artigos.</p><div class=material-preview>${s.groups.map((g,i)=>`<details class=link-law-group><summary>${esc(g.name)} · ${g.items.length} artigos</summary><label>Nome da lei<input value="${esc(g.name)}" onchange="linkImportState.groups[${i}].name=this.value"></label><p><a href="${esc(g.url)}" target="_blank" rel="noreferrer">Abrir fonte oficial</a></p>${g.items.map((x,j)=>`<details><summary><input type=checkbox ${x.selected?"checked":""} onclick="event.stopPropagation()" onchange="linkImportState.groups[${i}].items[${j}].selected=this.checked;refreshLinkCount()"> ${esc(x.article)}</summary><textarea aria-label="Texto de ${esc(x.article)}" oninput="linkImportState.groups[${i}].items[${j}].text=this.value">${esc(x.text)}</textarea></details>`).join("")}</details>`).join("")}</div>`:""}`;
+ e.querySelectorAll("input,button,textarea").forEach(i=>i.disabled=s.busy);
+ $("materialLinks").disabled=s.busy;
+}
+function refreshLinkCount(){const e=$("linkCount");if(e)e.textContent=linkImportState.groups.reduce((n,g)=>n+g.items.filter(x=>x.selected).length,0)}
+function materialClearRecovery(){
+ const groups=new Map();for(const r of d.bin||[])if(r.materialClearBatch)groups.set(r.materialClearBatch,(groups.get(r.materialClearBatch)||0)+1);
+ if(!groups.size)return "";
+ const last=[...groups.entries()].at(-1);
+ return `<div class=material-recovery><span>${last[1]} materiais na lixeira da última limpeza.</span>${btn("Restaurar limpeza",`restoreMaterialBatch('${esc(last[0])}')`)}</div>`;
+}
+function clearMaterialPrompt(){
+ const count=all(2).length;if(!count){alert("Não há materiais para limpar.");return}
+ popup("Limpar todos os materiais de estudo",
+ `<p>Serão movidos para a lixeira <b>${count} registros de todas as matérias</b>, incluindo lei seca, comentários, jurisprudência, doutrina e demais blocos. Editais, checklists, treinos e fontes monitoradas serão preservados.</p>
+ <p>Será solicitada a exportação de uma cópia antes da limpeza. Você também poderá restaurar a limpeza pela lixeira.</p>${field("clearMaterialConfirm","Digite LIMPAR para confirmar")}`,
+ ()=>{
+  if(val("clearMaterialConfirm")!=="LIMPAR"){alert("Digite LIMPAR exatamente para confirmar.");return false}
+  backup();const count=clearMaterialData(d,id());
+  for(const s of d.sources)s.imported=false;
+  filter="";alert(`${count} materiais enviados à lixeira. Seus outros dados foram mantidos.`);
+ });
+}
+function restoreMaterialBatch(batch){
+ if(!confirm("Restaurar todos os materiais desta limpeza?"))return;
+ const count=restoreMaterialData(d,batch);
+ for(const s of d.sources)if(d.rows.some(r=>r.p===2&&r.source===s.id))s.imported=true;
+ filter="";save();alert(`${count} materiais restaurados.`);
 }
 
 function types() {
@@ -531,7 +654,7 @@ function restore(i) {
   let x = d.bin[i];
   if (x.parent && !find(x.parent)) return alert("Restaure o assunto primeiro.");
   if (x.parent) find(x.parent).notes.push(x);
-  else d.rows.push(x);
+  else {const copy={...x};delete copy.materialClearBatch;d.rows.push(copy);}
   d.bin.splice(i, 1);
   save();
 }

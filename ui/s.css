@@ -473,3 +473,15 @@ aside .brand{display:flex;align-items:center;gap:8px}aside .brand img{width:40px
 .reading .article-comment-print:not(:empty)::before{content:"Meus comentários";display:block;font-weight:700;margin-bottom:3px}
 @media(max-width:950px){.law-card{padding:16px}.law-card-header h3{font-size:20px}}
 @media print{.article-comment-editor{display:none!important}.article-comment-print:not(:empty){display:block;white-space:pre-wrap;border-left:3px solid #758198;padding:7px 10px}.article-comment-print:not(:empty)::before{content:"Meus comentários";display:block;font-weight:700}.law-card{border-top:2px solid #3281d4;box-shadow:none}.article-note{break-inside:avoid}}
+.material-tabs{display:flex;gap:7px;background:var(--bg);padding:5px;border-radius:12px;margin:10px 0 18px}
+.material-tabs button{flex:1;background:transparent;border-radius:9px}
+.material-tabs button.active{background:var(--card);box-shadow:0 1px 4px #00000012;color:var(--blue);font-weight:600}
+.link-choice{display:flex;align-items:flex-start;gap:8px;padding:7px;margin:0;border-bottom:1px solid var(--line)}
+.link-choice input{width:20px;flex-shrink:0}
+.link-law-group{border:1px solid var(--line);border-radius:10px;padding:7px}
+.link-law-group textarea{width:100%}
+.link-law-group summary input[type=checkbox]{vertical-align:middle}
+.danger-action{color:#b23745;background:#dc404912}
+.dark .danger-action{color:#ff99a1}
+.material-recovery{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 14px;background:#d4971115;border:1px solid var(--line);border-radius:11px;margin:14px 0;color:var(--ink)}
+.law-filter label{margin:12px 0 0;min-width:min(400px,100%);color:var(--dim);font-size:13px}

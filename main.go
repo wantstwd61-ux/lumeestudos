@@ -162,6 +162,10 @@ func main() {
 			assistant(w, b, account)
 			return
 		}
+		if mode == "law-import" {
+			fetchLawImport(w,b)
+			return
+		}
 		if mode == "law" {
 			remote(w, mode, b)
 			return

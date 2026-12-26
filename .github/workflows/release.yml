@@ -31,6 +31,8 @@ jobs:
           node --check ui/edital.js
           node --check ui/material.js
           node material_test.cjs
+          node --check ui/lawimport.js
+          node lawimport_test.cjs
           node edital_test.cjs
           go test ./...
           sed -i "s/Lume · 0.3.0/Lume · ${TAG#v}/" ui/a.js
