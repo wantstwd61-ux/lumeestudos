@@ -15,3 +15,5 @@ Para migrar da versão 0.1, exporte o backup, encerre pelos Ajustes e instale a 
 0.8.0: importação constitucional com texto compilado do Planalto e fallback explícito Câmara (CF e ADCT separados), correção de charset em HTML antigo, estrutura legislativa e revisão opcional de layout via Sign in with ChatGPT em lotes, com limites validados em linhas existentes. Testes unitários e interface com fontes/IA simuladas; autenticação e conexão real no Windows ainda dependem da máquina do usuário.
 
 0.9.0: leitura por dispositivo com divisão não destrutiva do HTML sanitizado, chaves hierárquicas para incisos/parágrafos, notas e comentários independentes, retenção de comentários gerais e de dispositivos não localizados, impressão/exportação. Testes de estrutura e compatibilidade; sem migração destrutiva.
+
+0.9.1: manifesto de release público com tag, tamanho e SHA-256 gerado no Actions, canal principal por URL oficial de asset fora da API REST, fallback API para compatibilidade, validação de redirecionamentos HTTPS e instalador, link manual. Sem tokens no aplicativo.

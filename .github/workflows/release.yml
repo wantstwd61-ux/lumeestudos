@@ -41,6 +41,11 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=$TAG" -o Lume.exe .
           makensis Lume.nsi
           if gh release view "$TAG" >/dev/null 2>&1; then echo "Release already exists"; exit 0; fi
-          gh release create "$TAG" Instalar-Lume.exe --target "$GITHUB_SHA" --generate-notes
+          # Publish a compact manifest beside the installer; clients can check the
+          # latest release without making a REST API request.
+          SIZE=$(stat -c%s Instalar-Lume.exe)
+          DIGEST=$(sha256sum Instalar-Lume.exe | cut -d' ' -f1)
+          jq -n --arg tag "$TAG" --arg digest "sha256:$DIGEST" --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Instalar-Lume.exe" --argjson size "$SIZE" '{tag_name:$tag,assets:[{name:"Instalar-Lume.exe",size:$size,digest:$digest,browser_download_url:$url}]}' > lume-update.json
+          gh release create "$TAG" Instalar-Lume.exe lume-update.json --target "$GITHUB_SHA" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

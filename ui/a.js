@@ -1000,7 +1000,7 @@ function word() {
   );
 }
 function settings() {
-  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}<p><a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest" target="_blank" rel="noreferrer">Abrir página de releases no GitHub</a></p></article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
+  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}<p><a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest" target="_blank" rel="noreferrer">Abrir página de releases no GitHub</a> · <a href="https://github.com/wantstwd61-ux/lumeestudos/releases/latest/download/Instalar-Lume.exe" target="_blank" rel="noreferrer">Baixar instalador manualmente</a></p><small>Se a atualização automática falhar, exporte um backup, encerre o Lume e execute o instalador no mesmo usuário do Windows.</small></article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
 }
 async function start() {
   d = JSON.parse(await api("load"));
@@ -1092,7 +1092,7 @@ async function checkUpdate(button) {
     document.body.innerText = "Conclua a instalação no assistente do Windows e reabra o Lume.";
   } catch(e) {
     document.body.inert = false;
-    status.textContent = e.message;
+    status.textContent = e.message + " Você pode usar o link de instalação manual abaixo." ;
   } finally { button.disabled = false; }
 }
 
