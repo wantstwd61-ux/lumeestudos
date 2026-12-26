@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Lume · Estudos</title>
+  <link rel="stylesheet" href="s.css" />
+  <link rel="icon" href="lume.ico" />
+  <aside id="nav"></aside>
+  <main>
+    <header>
+      <button onclick="document.body.classList.toggle('wide')" title="Menu">
+        <img src="panel-left.svg" /></button
+      ><input
+        type="search"
+        placeholder="Buscar nos estudos    Ctrl K"
+        id="query"
+        oninput="render()"
+      /><small id="statusbar"></small
+      ><button onclick="theme()" title="Tema">◐</button
+      ><button onclick="window.print()" title="Salvar em PDF">PDF</button
+      ><button onclick="word()">Word</button>
+    </header>
+    <section id="root"></section>
+  </main>
+  <dialog id="modal"></dialog>
+  <script src="purify.min.js"></script>
+  <script src="mammoth.browser.min.js"></script>
+  <script src="seed.js"></script>
+  <script src="a.js"></script>
+</html>

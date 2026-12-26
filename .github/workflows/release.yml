@@ -1,0 +1,38 @@
+name: Lume Windows
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lume-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          set -eu
+          TAG=$(cat VERSION)
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          npm ci --ignore-scripts --no-audit --no-fund
+          sh vendor.sh
+          for f in Lume.ico ui/lume.png ui/lume.ico; do base64 -d "$f.b64" > "$f"; done
+          go run github.com/akavel/rsrc -ico Lume.ico -arch amd64 -o logo_windows_amd64.syso
+          node --check ui/a.js
+          go test ./...
+          sed -i "s/Lume · 0.3.0/Lume · ${TAG#v}/" ui/a.js
+          GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=$TAG" -o Lume.exe .
+          makensis Lume.nsi
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release already exists"; exit 0; fi
+          gh release create "$TAG" Instalar-Lume.exe --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

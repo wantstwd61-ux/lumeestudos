@@ -1,0 +1,10 @@
+/node_modules/
+/Lume.exe
+/Instalar-Lume.exe
+/logo_windows_amd64.syso
+/ui/purify.min.js
+/ui/mammoth.browser.min.js
+/ui/pdf*.min.mjs
+*.bak
+dados.json
+session

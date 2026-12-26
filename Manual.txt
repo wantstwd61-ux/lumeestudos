@@ -1,0 +1,27 @@
+LUME ESTUDOS   /   0.3.0   /   Windows 10 e 11 x64
+
+Execute Instalar-Lume.exe. Para novas versões, use Ajustes > Verificar atualizações. Recomendado Microsoft Edge. O programa é uma compilação de teste sem assinatura digital. O Windows pode mostrar um aviso. Não desative mecanismos de segurança.
+Use uma janela por vez. Ao terminar, selecione Ajustes > Encerrar aplicativo. Ao fechar pelo X o servidor local pode ficar ativo por até uma hora. Antes de atualizar ou desinstalar, encerre pelos Ajustes e exporte um backup. Caso a porta local 38471 esteja ocupada por outro serviço, a inicialização pode falhar.
+
+1  Edital
+A instalação limpa inicia com o edital vazio. A atualização usa os dados locais existentes.
+
+2  Material
+Escolha a matéria, adicione um assunto ou importe artigos iniciados em linhas separadas. O acervo é compartilhado entre concursos. Em + Bloco escolha a categoria, insira um roteiro se desejar, edite e confirme. O editor aceita imagens, tabelas e texto formatado. Mapas podem ser inseridos como imagens. Para editar após leitura, clique em Leitura novamente. Ctrl K busca registros. O botão PDF abre a impressão da tela atual. Expanda antes os trechos desejados. Word gera HTML com extensão .doc, com possível alerta de formato ao abrir. Não é DOCX nativo.
+
+3  Treinos
+Use Pernambuco ou ANPD no menu. Salve a proposta, os critérios oficiais, o espelho disponível e sua resposta. Nova tentativa mantém a anterior. A nota é registrada manualmente. Em Ajustes, configure chave e identificador de modelo da API Anthropic para solicitar uma avaliação. A chave permanece na memória da janela. Ao confirmar o envio, a API recebe concurso, tipo, proposta, critérios e resposta. Há possível cobrança. Remova dados sensíveis antes do envio. Confira o retorno antes de incorporá-lo. As avaliações são estimativas.
+
+4  Legislação
+Use Atualizações > Fonte oficial com o endereço HTTPS do HTML compilado. O leitor experimental procura parágrafos com Art. e agrupa o texto seguinte. Não serve para PDF nem para toda página oficial. A primeira aplicação cria um conjunto vinculado independente de artigos colados antes. Verifica ao abrir, a cada 12 h com janela ativa e sob comando. Não detecta com garantia revogações, publicação, norma modificadora nem vigência. Pode incluir cabeçalhos indevidos ou perder trechos. Sempre valide o original antes de aplicar. Artigos ausentes permanecem sinalizados. Mantenha notas em blocos separados para preservar suas edições. O histórico guarda comparações aplicadas. Sem tarefa em segundo plano no Windows.
+
+5  Dados
+Confirme os formulários e aguarde Salvo neste dispositivo. Rascunhos não confirmados podem se perder. Dados locais em %APPDATA%\LumeEstudos\dados.json. Limite de 128 MiB para a base inteira. Evite imagens grandes. A primeira alteração de cada dia com dados existentes salva cópia anterior em um dos sete arquivos rotativos .bak. Faça backups JSON regulares nos Ajustes e guarde em local protegido. Não há criptografia própria. Restaure apenas cópias de confiança. Desinstalar mantém os dados.
+
+Estado dos testes
+Compilação cruzada x64 e testes de interface em Chromium Linux. Falta validar em Windows real, serviços externos, URLs oficiais e correções com créditos. Versão inicial para avaliação.
+
+Lume 0.3.0
+Assistente: configure a chave da API OpenAI e o modelo no menu Assistente. A chave e a conversa são mantidas somente na memória da sessão. A API cobra separadamente de ChatGPT. Não há acesso à conversa do ChatGPT ou à assinatura Plus. A chave não é armazenada no backup. Use Abrir ChatGPT para o serviço web. As respostas exigem conferência. O envio depende de confirmação e pode incluir a comparação da fonte legislativa selecionada. O botão Corrigir com IA também aceita a chave OpenAI.
+Atualizações: verifique todas as fontes oficiais cadastradas, escolha uma para analisar no Assistente e compare as alterações. A captura de HTML pode ser incompleta e não comprova vigência. As alterações são aplicadas mediante sua confirmação. Anotações são mantidas.
+Windows: a janela usa WebView2; instale o runtime oficial da Microsoft se necessário. A logo está incorporada no executável, instalador e atalhos. Encerre pelos Ajustes e exporte um backup antes de atualizar.

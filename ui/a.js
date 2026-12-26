@@ -1,0 +1,895 @@
+const $ = (id) => document.getElementById(id),
+  esc = (s) =>
+    String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;"),
+  id = () => crypto.randomUUID(),
+  now = () => new Date().toLocaleString("pt-BR");
+const clean = (s) =>
+  DOMPurify.sanitize(s, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [
+      "input",
+      "button",
+      "form",
+      "style",
+      "textarea",
+      "select",
+      "dialog",
+      "video",
+      "audio",
+    ],
+    FORBID_ATTR: ["id", "name", "class", "srcset"],
+  });
+const btn = (label, action, c = "") =>
+    `<button class="${c}" onclick="${esc(action)}">${label}</button>`,
+  opts = (arr, v) =>
+    arr
+      .map((x) => `<option ${x == v ? "selected" : ""}>${esc(x)}</option>`)
+      .join(""),
+  pick = (arr, v, action) =>
+    `<select onchange="${action}">${opts(arr, v)}</select>`;
+const pages = [
+    "Início",
+    "Edital verticalizado",
+    "Material de estudo",
+    "Pernambuco",
+    "ANPD",
+    "Atualizações",
+    "Ajustes",
+    "Assistente",
+  ],
+  icons = [
+    "house",
+    "list-checks",
+    "book-open",
+    "pen-tool",
+    "feather",
+    "scale",
+    "settings-2",
+    "lume",
+  ],
+  cats = [
+    "Lei seca",
+    "Jurisprudência",
+    "Doutrina",
+    "Pegadinha",
+    "Macete",
+    "Erro",
+    "Acerto",
+    "Anotação",
+    "Esquema",
+  ],
+  colors = [
+    "#3475dd",
+    "#147ddd",
+    "#9657cb",
+    "#dc4049",
+    "#e6ae06",
+    "#f37b10",
+    "#19ac78",
+    "#758198",
+    "#03a8b8",
+  ];
+let d,
+  page = 0,
+  exam = "ANPD",
+  subject = "",
+  filter = "",
+  queue = Promise.resolve(),
+  error = false,
+  apiKey = "",
+  undo = [],
+  draftTimer;
+async function api(path, data = {}) {
+  const r = await fetch("/" + path, {
+    method: "POST",
+    headers: { "X-Lume": "1" },
+    body: JSON.stringify(data),
+  });
+  const t = await r.text();
+  if (!r.ok) throw Error(t);
+  return t;
+}
+window.onunhandledrejection = (e) => alert(e.reason.message);
+function save(refresh = true) {
+  d.rev++;
+  const data = JSON.stringify(d);
+  $("statusbar").textContent = "Salvando…";
+  queue = queue
+    .then(async () => {
+      if (error) return;
+      await api("save", JSON.parse(data));
+      $("statusbar").textContent = "Salvo neste dispositivo";
+    })
+    .catch((e) => {
+      error = true;
+      $("statusbar").textContent = "Falha ao salvar";
+      alert(e.message + " Exporte um backup nos Ajustes.");
+    });
+  if (refresh) render();
+}
+const find = (i) => d.rows.find((x) => x.id == i),
+  all = (p) => d.rows.filter((x) => x.p == p),
+  topics = () => all(1).filter((x) => x.exam == exam),
+  percent = (a, k) =>
+    Math.round((100 * a.filter((x) => x[k]).length) / (a.length || 1)),
+  group = (a) => [...new Set(a.map((x) => x.m))],
+  subjects = () => [
+    ...new Set([...group(all(1)), ...group(all(2)), ...d.subjects]),
+  ],
+  norm = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
+  plain = (s) => {
+    let el = document.createElement("div");
+    el.innerHTML = clean(s);
+    return el.innerText || el.textContent;
+  };
+function theme() {
+  d.dark = !d.dark;
+  save();
+}
+function go(p, m = "", i = "") {
+  query.value = "";
+  page = p;
+  subject = m;
+  filter = "";
+  render();
+  root.animate([{ opacity: 0.2, transform: "translateY(9px)" }, {}], {
+    duration: matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 340,
+  });
+  scrollTo(0, 0);
+  if (i) {
+    let el = $(i);
+    if (el) {
+      el.closest("details")?.setAttribute("open", "");
+      el.scrollIntoView({ block: "center" });
+      el.animate(
+        [
+          { outline: "3px solid #3595ff" },
+          { outline: "3px solid transparent" },
+        ],
+        1800,
+      );
+    }
+  }
+}
+function jump(i) {
+  let x = find(i);
+  if (x.exam) exam = x.exam;
+  go(x.p, x.m, i);
+}
+function hit(x) {
+  return `<div>${btn(`${esc(x.title)} ↗`, `jump('${x.id}')`, "link")} <small>${esc(x.m || x.exam || pages[x.p])}</small></div>`;
+}
+function progressCard(a) {
+  return group(a)
+    .map((m) => {
+      let b = a.filter((x) => x.m == m);
+      return `<p><b>${esc(m)}</b><br><small>${b.length} itens · ${percent(b, "s")}% estudados · ${percent(b, "r")}% revisados</small><progress max=100 value=${percent(b, "s")}></progress></p>`;
+    })
+    .join("");
+}
+function home() {
+  let a = topics(),
+    n = a.filter((x) => x.s).length;
+  return `<div class=hero>${exam} &nbsp; / &nbsp; Visão geral<br><strong>${n} de ${a.length}</strong><br>${a.length ? "itens estudados" : "Cadastre seu edital"}<p>${btn(a.length ? "Continuar no edital →" : "Importar edital →", "go(1)")}</p></div><div class=grid>${["s", "r"].map((k, i) => `<article class=row><div class=ring style="--p:${percent(a, k)}%"><b>${percent(a, k)}%</b></div><div><b>${i ? "Revisão" : "Estudo"}</b><br><small>${a.filter((x) => !x[k]).length} itens pendentes</small></div></article>`).join("")}</div><div class=grid><article><h2>Por matéria</h2>${progressCard(a) || "Adicione uma matéria no edital."}</article><div><article><h2>Últimas edições</h2>${
+    d.rows
+      .filter((x) => x.p > 1 && x.time)
+      .sort((a, b) => b.time - a.time)
+      .slice(0, 6)
+      .map(hit)
+      .join("") || "Seu próximo estudo começa aqui."
+  }${btn("Abrir material →", "go(2)", "link")}</article><article><h2>Legislação</h2>${d.sources.length} fontes · ${d.sources.filter((s) => s.pending).length} para conferir<br>${btn("Ver atualizações →", "go(5)", "link")}</article></div></div>`;
+}
+function checklist() {
+  const a = topics().filter(
+    (x) =>
+      !filter ||
+      [x.s, !x.s, x.r, !x.r][
+        ["Estudei", "Falta estudar", "Revisei", "Falta revisar"].indexOf(filter)
+      ],
+  );
+  return (
+    `<div class=row>${btn("+ Adicionar tópicos", "bulk()", "primary")}${pick(["Todos", "Estudei", "Falta estudar", "Revisei", "Falta revisar"], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Expandir tudo", `document.querySelectorAll('details').forEach(e=>e.open=true)`)}</div>` +
+    group(a)
+      .map(
+        (m, i) =>
+          `<article><details ${!i || m == subject ? "open" : ""}><summary>${esc(m)} · ${percent(
+            topics().filter((x) => x.m == m),
+            "s",
+          )}%</summary><div class=item><small>Assunto · clique para editar</small><small>Estudei</small><small>Revisei</small></div>${a
+            .filter((x) => x.m == m)
+            .map((x) => {
+              let same = all(1).filter(
+                (y) =>
+                  y != x &&
+                  norm(y.title.replace(/^[\d. ]+/, "")) ===
+                    norm(x.title.replace(/^[\d. ]+/, "")),
+              );
+              return `<div class=item id="${x.id}"><div style="padding-left:${Math.min(4, x.title.match(/^[\d.]+/)?.[0].split(".").length - 1 || 0) * 10}px">${btn(esc(x.title).replace(" (Repetição", "<br><small>(Repetição") + "</small>", `edit('${x.id}')`, "link")} ${btn("↗", `study('${x.id}')`)}${same.map((y) => `<small>Texto igual em ${esc(y.exam + " · " + y.m + " · " + y.title.split(" ")[0])}</small>`).join("")}</div>${["s", "r"].map((k) => `<input aria-label="${k == "s" ? "Estudei" : "Revisei"}" type=checkbox ${x[k] ? "checked" : ""} onchange="find('${x.id}').${k}=this.checked;save(false);this.closest('details').querySelector('summary').textContent=find('${x.id}').m+' · '+percent(topics().filter(t=>t.m===find('${x.id}').m),'s')+'%'">`).join("")}</div>`;
+            })
+            .join("")}</details></article>`,
+      )
+      .join("")
+  );
+}
+function study(i) {
+  let x = find(i),
+    y = all(2).find((t) => t.topic == i);
+  go(2, x.m, y?.id);
+  if (!y) edit("", i);
+}
+function records() {
+  const mat = page == 2;
+  if (mat && !subject) subject = subjects()[0];
+  let a = all(page)
+    .filter((x) => !mat || x.m == subject)
+    .filter(
+      (x) =>
+        !filter || x.kind == filter || x.notes?.some((n) => n.kind == filter),
+    );
+  return (
+    `<div class=row>${mat ? pick(subjects(), subject, "subject=this.value;render()") + btn("+ Matéria", "newSubject()") + btn("Renomear", "renameSubject()") : ""}${btn(mat ? "+ Novo assunto" : "+ Novo treino", "edit()", "primary")}${mat ? btn("Importar texto", "bulk()") : ""}${pick(["Todos", ...(mat ? cats : types())], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Leitura", 'document.body.classList.toggle("reading")')}</div>` +
+    (a
+      .map(
+        (x) =>
+          `<article id="${x.id}"><small>${esc(x.kind)} · ${esc(x.date)} ${x.grade ? " · Nota " + esc(x.grade) : ""}</small><h3>${x.tag ? `<span class=tag>${esc(x.tag)}</span> ` : ""}${esc(x.title)}</h3>${["question", "criteria", "answer", "feedback"].map((k, i) => (x[k] ? `<details open><summary>${["Proposta", "Edital e espelho", "Resposta", "Correção"][i]}</summary><div class=text>${esc(x[k])}</div></details>` : "")).join("")}<div class=text>${clean(x.body)}</div>${x.notes.map((n, j) => `<details open class=box style="--tone:${colors[cats.indexOf(n.kind)] || "#5789c9"}"><summary>${esc([n.kind, n.title, n.tag].filter(Boolean).join(" · "))}</summary><div class=text>${clean(n.body)}</div><div class=controls>${btn("Editar", `edit('${x.id}','',${j})`)} ${btn("↑", `move('${x.id}',${j})`)}</div></details>`).join("")}<div class="row controls">${btn("Editar", `edit('${x.id}')`)}${btn("+ Bloco", `edit('${x.id}','',${x.notes.length})`)}${mat ? btn("↑", `move('${x.id}')`) : btn("Nova tentativa", `retry('${x.id}')`) + btn("Corrigir com IA", `correct('${x.id}')`)}${btn("Excluir", `trash('${x.id}')`, "end")}</div></article>`,
+      )
+      .join("") ||
+      `<article>${mat ? "Adicione um assunto ou importe uma lei." : "Cadastre uma proposta, um modelo ou uma resposta."}</article>`)
+  );
+}
+function render() {
+  document.body.classList.toggle("dark", !!d.dark);
+  document.body.style.setProperty("--size", d.size + "px");
+  nav.innerHTML =
+    '<b class="brand"><img src="lume.png" alt=""> Lume</b>' +
+    pages
+      .map(
+        (p, i) =>
+          (["Estudos", "", "", "Prática", "", "Sistema", ""][i]
+            ? `<small>${["Estudos", "", "", "Prática", "", "Sistema", ""][i]}</small>`
+            : "") +
+          btn(
+            `<img src="${icons[i]}.svg">${p}`,
+            `go(${i})`,
+            i === page ? "active" : "",
+          ),
+      )
+      .join("");
+  let q = norm(query.value.trim());
+  root.innerHTML =
+    `<small>${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</small><div class=row><h1>${q ? "Busca" : page ? pages[page] : "Olá!"}</h1>${!q && page <= 1 ? `<div class=end>${pick(["ANPD", "Pernambuco"], exam, "exam=this.value;render()")}</div>` : ""}</div>` +
+    (q
+      ? `<article>${
+          d.rows
+            .filter((x) => norm(JSON.stringify(x)).includes(q))
+            .map(hit)
+            .join("") || "Nenhum resultado."
+        }</article>`
+      : [home, checklist, records, records, records, laws, settings, assistantPage][page]());
+}
+function popup(title, s, fn) {
+  modal.innerHTML = `<h2>${title}</h2>${s}<p class=row>${btn("Cancelar", "modal.close()")}<button class="primary end" id=ok>Confirmar</button></p>`;
+  modal.showModal();
+  $("ok").onclick = async () => {
+    let b = $("ok");
+    b.disabled = true;
+    try {
+      if ((await fn()) !== false) {
+        modal.close();
+        save();
+      }
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+function field(k, label, v = "", area = false) {
+  return `<label>${label}${area ? `<textarea id="${k}">${esc(v)}</textarea>` : `<input id="${k}" value="${esc(v)}">`}</label>`;
+}
+const val = (k) => $(k)?.value.trim() || "",
+  fileInput = (k) =>
+    `<label>Importar para este campo<input type=file accept=".txt,.pdf,.docx" onchange="readFile(this.files[0],'${k}')"></label>`;
+async function readFile(f, k) {
+  if (!f) return;
+  $("ok").disabled = true;
+  try {
+    let t;
+    if (/\.pdf$/i.test(f.name)) {
+      const pdf = await import("./pdf.min.mjs");
+      pdf.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      const doc = await pdf.getDocument({
+        data: await f.arrayBuffer(),
+        isEvalSupported: false,
+      }).promise;
+      t = "";
+      for (let i = 1; i <= doc.numPages; i++) {
+        let a = await (await doc.getPage(i)).getTextContent();
+        t +=
+          a.items.map((x) => x.str + (x.hasEOL ? "\n" : " ")).join("") + "\n";
+      }
+    } else if (/\.docx$/i.test(f.name)) {
+      let a = await f.arrayBuffer();
+      if (k == "rich") {
+        $(k).innerHTML += clean(
+          (await mammoth.convertToHtml({ arrayBuffer: a })).value,
+        );
+        return;
+      }
+      t = (await mammoth.extractRawText({ arrayBuffer: a })).value;
+    } else t = await f.text();
+    if (!t.trim())
+      throw Error(
+        "Sem texto detectado. Use um documento com texto selecionável.",
+      );
+    if (k == "rich") $(k).innerHTML += esc(t);
+    else $(k).value += t;
+  } finally {
+    if ($("ok")) $("ok").disabled = false;
+  }
+}
+function newSubject() {
+  let m = prompt("Nome da matéria")?.trim();
+  if (m) {
+    subject = m;
+    d.subjects.push(m);
+    filter = "";
+    save();
+  }
+}
+function renameSubject() {
+  let m = prompt("Renomear em todos os concursos", subject)?.trim();
+  if (m && m != subject && !subjects().includes(m)) {
+    d.rows.forEach((x) => {
+      if (x.m == subject) x.m = m;
+    });
+    d.subjects = d.subjects.map((x) => (x == subject ? m : x));
+    subject = m;
+    save();
+  }
+}
+function bulk() {
+  let p = page;
+  popup(
+    p == 1 ? "Tópicos · " + exam : "Importar material",
+    field("mat", "Matéria", subject) +
+      fileInput("raw") +
+      field(
+        "raw",
+        p == 1
+          ? "Confira antes de salvar. Um tópico por linha."
+          : "Confira o texto. Inicie cada artigo em uma nova linha.",
+        "",
+        true,
+      ),
+    () => {
+      let m = val("mat"),
+        t = val("raw");
+      if (!m || !t) return false;
+      let list = t
+        .split(p == 1 ? /\n/ : /\n(?=\s*art[.]?\s*\d)/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!confirm(`Adicionar ${list.length} registros em ${m}?`)) return false;
+      for (let s of list)
+        d.rows.push({
+          p,
+          m,
+          id: id(),
+          ...(p == 1
+            ? { exam, title: s }
+            : {
+                title: s.slice(0, 65),
+                body: esc(s),
+                kind: "Lei seca",
+                notes: [],
+                date: now(),
+                time: Date.now(),
+              }),
+        });
+      subject = m;
+      filter = "";
+    },
+  );
+}
+function types() {
+  return page == 3
+    ? ["Peça prática", "Questão discursiva", "Modelo de peça"]
+    : ["Redação", "Questão discursiva"];
+}
+function cmd(c, v) {
+  $("rich").focus();
+  document.execCommand(c, false, v);
+}
+function table() {
+  cmd(
+    "insertHTML",
+    "<table><tr><td>Coluna A</td><td>Coluna B</td></tr><tr><td>…</td><td>…</td></tr></table><p><br></p>",
+  );
+}
+function cell(a) {
+  let t = getSelection().anchorNode;
+  if (t?.nodeType == 3) t = t.parentElement;
+  let c = t?.closest("td,th");
+  if (!c) return alert("Clique primeiro numa célula.");
+  let r = c.parentElement,
+    b = c.closest("table");
+  if (a == 0) r.after(r.cloneNode(true));
+  if (a == 1) for (let row of b.rows) row.insertCell().innerText = "…";
+  if (a == 2) r.remove();
+  const col = c.cellIndex;
+  if (a == 3) for (let row of b.rows) row.cells[col]?.remove();
+}
+function editor(body) {
+  return `<div class=row onmousedown="if(event.target.tagName=='BUTTON')event.preventDefault()">${["bold", "italic", "underline", "strikeThrough", "insertOrderedList", "insertUnorderedList", "undo", "redo"].map((c, i) => btn(["<b>B</b>", "<i>I</i>", "<u>U</u>", "<s>S</s>", "1.", "•", "↶", "↷"][i], `cmd('${c}')`)).join("")}Cor<input type=color onchange="cmd('foreColor',this.value)">Marca<input type=color value="#fff293" onchange="cmd('hiliteColor',this.value)">${btn("Tabela", "table()")}${["+ Linha igual", "+ Coluna", "− Linha", "− Coluna"].map((x, i) => btn(x, `cell(${i})`)).join("")}</div><div id=rich class=edit contenteditable=true>${clean(body || "")}</div><input type=file accept="image/png,image/jpeg" onchange="picture(this.files[0])">${fileInput("rich")}`;
+}
+function picture(f) {
+  if (f) {
+    let r = new FileReader();
+    r.onload = () => cmd("insertImage", r.result);
+    r.readAsDataURL(f);
+  }
+}
+function edit(i = "", topic = "", j) {
+  const parent = find(i),
+    block = j !== undefined,
+    x = (block ? parent.notes[j] : parent) || {},
+    practice = page > 2 && !block,
+    top = page == 1;
+  popup(
+    block
+      ? "Bloco complementar"
+      : top
+        ? "Editar tópico"
+        : practice
+          ? "Treino · " + pages[page]
+          : "Material de estudo",
+    (!top
+      ? `<select id=kind>${opts(practice ? types() : cats, x.kind || (block ? "Anotação" : "Lei seca"))}</select>`
+      : "") +
+      (!block && !practice ? field("mat", "Matéria", x.m || subject) : "") +
+      field("title", "Título", x.title || find(topic)?.title) +
+      (top
+        ? btn("Excluir tópico", `modal.close();trash('${i}')`)
+        : practice
+          ? field("question", "Proposta", x.question, true) +
+            fileInput("question") +
+            field(
+              "criteria",
+              "Critérios do edital e espelho de resposta",
+              x.criteria,
+              true,
+            ) +
+            fileInput("criteria") +
+            field("answer", "Minha resposta", x.answer, true) +
+            fileInput("answer") +
+            field("feedback", "Correção", x.feedback, true) +
+            field("grade", "Nota", x.grade)
+          : field("tag", "Etiqueta ou referência", x.tag)) +
+      (top
+        ? ""
+        : `<h3>${practice ? "Anotações e modelos" : "Conteúdo"}</h3>` +
+          editor(x.body) +
+          btn("Inserir roteiro", "outline()")) +
+      (block && parent.notes[j]
+        ? btn("Excluir bloco", `removeNote('${i}',${j})`)
+        : ""),
+    () => {
+      let title = val("title");
+      if ((!title && !block) || (!practice && !block && !val("mat"))) {
+        alert("Preencha o título e a matéria.");
+        return false;
+      }
+      let data = { title, date: now(), time: Date.now() };
+      if (!top)
+        Object.assign(data, {
+          kind: val("kind"),
+          body: clean($("rich").innerHTML),
+          tag: val("tag"),
+        });
+      if (practice)
+        for (let k of ["question", "criteria", "answer", "feedback", "grade"])
+          data[k] = val(k);
+      if (block) {
+        parent.notes[j] = data;
+        parent.time = Date.now();
+        return;
+      }
+      if (!practice) subject = data.m = val("mat");
+      if (parent) Object.assign(parent, data);
+      else d.rows.unshift({ ...data, id: id(), topic, p: page, notes: [] });
+      filter = "";
+    },
+  );
+}
+function trash(i) {
+  if (confirm("Mover para a lixeira?")) {
+    d.bin.push(find(i));
+    d.rows = d.rows.filter((x) => x.id != i);
+    save();
+  }
+}
+function removeNote(i, j) {
+  if (confirm("Mover bloco para a lixeira?")) {
+    d.bin.push({ ...find(i).notes[j], parent: i, id: id() });
+    find(i).notes.splice(j, 1);
+    modal.close();
+    save();
+  }
+}
+function restore(i) {
+  let x = d.bin[i];
+  if (x.parent && !find(x.parent)) return alert("Restaure o assunto primeiro.");
+  if (x.parent) find(x.parent).notes.push(x);
+  else d.rows.push(x);
+  d.bin.splice(i, 1);
+  save();
+}
+function move(i, j) {
+  let a = j == null ? d.rows : find(i).notes,
+    k = j ?? a.indexOf(find(i)),
+    l = k - 1;
+  if (j == null) while (l >= 0 && (a[l].p != page || a[l].m != subject)) l--;
+  if (l >= 0) {
+    [a[l], a[k]] = [a[k], a[l]];
+    save();
+  }
+}
+function retry(i) {
+  let x = find(i);
+  d.rows.unshift({
+    ...x,
+    id: id(),
+    title: x.title + " · Nova tentativa",
+    date: now(),
+    time: Date.now(),
+    answer: "",
+    grade: "",
+    feedback: "",
+    notes: [],
+  });
+  save();
+  edit(d.rows[0].id);
+}
+async function correct(i) {
+  let x = find(i);
+  if (!openAIKey && (!apiKey || !d.model)) return alert("Configure a chave OpenAI no Assistente ou Anthropic nos Ajustes.");
+  if (!x.answer || !x.question || !x.criteria) return alert("Preencha proposta, resposta e critérios oficiais.");
+  const provider=openAIKey?"OpenAI":"Anthropic";
+  if(!confirm("Enviar proposta, critérios e resposta à "+provider+"? A API pode gerar cobrança."))return;
+  const content=JSON.stringify({concurso:pages[x.p],tipo:x.kind,proposta:x.question,criterios:x.criteria,resposta:x.answer});
+  const instruction="Corrija segundo o edital e espelho apresentados. Avalie estrutura, cabimento, pedidos quando aplicáveis, fundamentação, conteúdo e linguagem. Dê nota estimada apenas quando os critérios são suficientes, explique pontos fortes, erros e sugestões e indique lacunas. Não invente critérios. ";
+  let a=openAIKey?await api("assistant",{key:openAIKey,model:d.openAIModel||"gpt-4.1-mini",messages:[{role:"user",content:instruction+content}]}):JSON.parse(await api("ai",{key:apiKey,model:d.model,text:content})).content.map(x=>x.text).join("\n");
+  popup(
+    "Avaliação estimada",
+    field("result", "Confira antes de acrescentar à correção", a, true),
+    () => {
+      x.feedback = (x.feedback || "") + "\n" + val("result");
+      x.time = Date.now();
+    },
+  );
+}
+function parseLaw(html) {
+  let doc = new DOMParser().parseFromString(html, "text/html");
+  doc
+    .querySelectorAll('script,style,del,strike,s,[style*="line-through"]')
+    .forEach((x) => x.remove());
+  let map = {},
+    key = "";
+  for (let e of doc.querySelectorAll("p")) {
+    let t = e.textContent.replace(/\s+/g, " ").trim(),
+      n = t.match(/^Art\.\s*(\d+(?:\.\d{3})*(?:[º°o])?(?:-[A-Z])?)/i);
+    if (n) {
+      key = "Art. " + n[1];
+      if (Object.hasOwn(map,key))
+        throw Error("Numeração ambígua. Confira a fonte manualmente.");
+      map[key] = t;
+    } else if (key && t && !/^(TÍTULO|CAPÍTULO|SEÇÃO|SUBSEÇÃO|Brasília,|Este texto não substitui)/i.test(t)) map[key] += "\n" + t;
+  }
+  if (!key) throw Error("Não foi possível separar artigos nesta página.");
+  return map;
+}
+let verifying=new Set();
+async function checkLaw(s) {
+ if(verifying.has(s.id))return;verifying.add(s.id);
+  try {
+    let content = parseLaw(await api("law", { url: s.url }));
+    if(s.base && Object.keys(content).length < Object.keys(s.base).length * .65) throw Error("Extração muito menor que a anterior. Confira a fonte antes de substituir.");
+    s.checked = now();
+    s.attempted = s.checked;
+    s.err = "";
+    if (!s.base) s.base = content;
+    s.pending =
+      JSON.stringify(content) == JSON.stringify(s.base) ? null : content;
+  } catch (e) {
+    s.err = e.message; s.attempted = now();
+  }
+  verifying.delete(s.id); save();
+}
+function addLaw() {
+  popup(
+    "Monitorar lei",
+    field("nameLaw", "Nome da lei") +
+      field("linkLaw", "URL oficial do texto compilado em HTML") +
+      field("mat", "Matéria", subject),
+    async () => {
+      if (
+        !/^https:\/\/(www\.gov\.br|(?:www\.)?planalto\.gov\.br|anpd\.gov\.br)\//.test(
+          val("linkLaw"),
+        )
+      ) {
+        alert("Use uma URL oficial HTTPS.");
+        return false;
+      }
+      if (!val("nameLaw") || !val("mat") || !val("linkLaw")) return false;
+      let s = {
+        name: val("nameLaw"),
+        url: val("linkLaw"),
+        m: val("mat"),
+        history: [],
+        id: id(),
+      };
+      d.sources.push(s);
+      await checkLaw(s);
+    },
+  );
+}
+function applyLaw(j) {
+  let s = d.sources[j],
+    next = s.pending || s.base;
+  if (
+    !confirm(
+      "Aplicar a versão aos artigos vinculados? Confira a publicação e a vigência na fonte oficial.",
+    )
+  )
+    return;
+  for (let k of new Set([...Object.keys(next), ...Object.keys(s.base)])) {
+    let x = all(2).find((x) => x.source == s.id && x.key == k);
+    if (!x) {
+      x = {
+        id: id(),
+        m: s.m,
+        p: 2,
+        kind: "Lei seca",
+        title: s.name + " · " + k,
+        key: k,
+        notes: [],
+        source: s.id,
+      };
+      d.rows.push(x);
+    }
+    if (next[k] !== s.base[k] || !x.body) {
+      if (x.body)
+        x.notes.push({
+          kind: "Anotação",
+          title: "Versão anterior · " + now(),
+          body: x.body,
+        });
+      if (next[k]) x.body = esc(next[k]);
+      x.tag = !next[k]
+        ? "Ausente na fonte · conferir"
+        : s.pending
+          ? "Alterado · revisar notas"
+          : "Fonte oficial";
+      x.date = now();
+    }
+  }
+  if (s.pending)
+    s.history.unshift({ date: now(), before: s.base, after: next });
+  s.base = next;
+  s.pending = null;
+  s.imported = true;
+  save();
+}
+function diff(a, b) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((k) => a[k] != b[k])
+    .map(
+      (k) =>
+        `<details><summary>${esc(k)} · ${!a[k] ? "Novo" : !b[k] ? "Ausente" : "Alterado"}</summary><div class=text>${esc(a[k])}</div><hr><div class=text>${esc(b[k])}</div></details>`,
+    )
+    .join("");
+}
+function laws() {
+  return (
+    `${btn("+ Fonte oficial", "addLaw()", "primary")+btn("Verificar todas", "verifyAll()", "")+btn("Analisar com IA","go(7)")}<p>Comparação de artigos em HTML a cada 12 horas com o aplicativo aberto. Mudanças de formatação também podem aparecer. Confira a fonte, a vigência e a redação antes de aplicar.</p>` +
+    d.sources
+      .map(
+        (s, j) =>
+          `<article><h2>${esc(s.name)}</h2><small>${esc(s.checked || "Sem verificação")} · ${esc(s.err || "")} · ${Object.keys(s.base || {}).length} artigos</small><p><a href="${esc(s.url)}" target="_blank" rel="noreferrer">Abrir fonte ↗</a></p>${btn("Verificar", `checkLaw(d.sources[${j}])`)} ${btn("Parar monitoramento", `if(confirm('Remover fonte e histórico? Os artigos serão mantidos.')){d.sources.splice(${j},1);save()}`)}${s.pending ? diff(s.base, s.pending) : ""}${s.base && (!s.imported || s.pending) ? btn("Aplicar no material", `applyLaw(${j})`, "primary") : ""}${s.history.map((h) => `<details><summary>${h.date}</summary>${diff(h.before, h.after)}</details>`).join("")}</article>`,
+      )
+      .join("")
+  );
+}
+function download(name, t) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([t]));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function backup() {
+  download("Lume-" + Date.now() + ".json", JSON.stringify(d));
+}
+async function recover(f) {
+  let b = JSON.parse(await f.text());
+  if (
+    b.version !== 1 ||
+    !["subjects", "rows", "bin", "sources"].every((k) => Array.isArray(b[k])) ||
+    ![...b.rows, ...b.bin, ...b.sources].every((x) =>
+      /^[a-f0-9-]{36}$/.test(x.id),
+    ) ||
+    !b.sources.every((s) =>
+      /^https:\/\/(www\.gov\.br|(?:www\.)?planalto\.gov\.br|anpd\.gov\.br)\//.test(
+        s.url,
+      ),
+    )
+  )
+    throw Error("Backup inválido");
+  if (
+    confirm(
+      "Substituir seus estudos por este backup de confiança? A cópia atual será baixada.",
+    )
+  ) {
+    backup();
+    b.rev = d.rev;
+    d = b;
+    save();
+    go(0);
+  }
+}
+function word() {
+  let el = root.cloneNode(true);
+  el.querySelectorAll(".item .link").forEach((e) => e.replaceWith(e.innerText));
+  el.querySelectorAll("input[type=checkbox]").forEach((e) =>
+    e.replaceWith(e.checked ? "✓" : "□"),
+  );
+  el.querySelectorAll(".controls,button,select").forEach((e) => e.remove());
+  download(
+    "Lume.doc",
+    "\ufeff<html><meta charset=utf-8><body>" + el.innerHTML + "</body></html>",
+  );
+}
+function settings() {
+  return `<article><h2>Lume · 0.3.0</h2><p id="updateStatus" role="status"></p>${btn("Verificar atualizações", "checkUpdate(this)", "primary")} ${btn("Encerrar aplicativo", "quitApp()")}</article><article><h2>Leitura</h2>Tamanho da letra ${pick([14, 16, 18, 20, 22], d.size, "d.size=Number(this.value);save()")} ${btn("Alternar tema", "theme()")}</article><article><h2>Dados locais</h2><p>Cópias rotativas em %APPDATA%\\LumeEstudos. Guarde também um backup em outro dispositivo.</p>${btn("Exportar backup", "backup()", "primary")}<label>Restaurar JSON ou BAK<input type=file accept=".json,.bak" onchange="recover(this.files[0])"></label></article><article><h2>Anthropic</h2>Chave apenas nesta sessão. A API pode gerar custos.<input type=password placeholder="Chave da API" autocomplete=off onchange="apiKey=this.value;this.value='';this.placeholder='Configurada nesta sessão'"><input placeholder="Identificador do modelo" value="${esc(d.model)}" onchange="d.model=this.value;save(false)"></article><article><h2>Lixeira</h2>${d.bin.map((x, i) => `<p>${esc(x.title)} ${btn("Restaurar", `restore(${i})`)}</p>`).join("") || "Vazia"}</article>`;
+}
+async function start() {
+  d = JSON.parse(await api("load"));
+  if (!d) {
+    d = {
+      version: 1,
+      rev: 0,
+      subjects: [
+        "Direito penal",
+        "Direito processual penal",
+        "Criminologia",
+        "Legislação especial",
+        "LGPD",
+      ],
+      bin: [],
+      sources: [],
+      size: 16,
+      rows: Object.entries(seed).flatMap(([m, v]) =>
+        v.map((title) => ({ id: id(), p: 1, exam: "ANPD", m, title })),
+      ),
+    };
+    save();
+  } else render();
+  setInterval(() => api("ping"), 60000);
+  for (let s of [...d.sources]) await checkLaw(s);
+  setInterval(async () => {
+    for (let s of [...d.sources]) await checkLaw(s);
+  }, 43200000);
+}
+document.onkeydown = (e) => {
+  if (e.ctrlKey && e.key == "k") {
+    e.preventDefault();
+    query.focus();
+  }
+};
+start();
+async function quitApp() {
+  if (error) return alert("Exporte um backup primeiro.");
+  if (confirm("Encerrar o Lume em todas as janelas?")) {
+    await queue;
+    if (!error) {
+      await api("quit");
+      document.body.innerText = "Lume encerrado. Você pode fechar esta janela.";
+    }
+  }
+}
+function outline() {
+  let kind = val("kind"),
+    fields = {
+      Jurisprudência:
+        "Tribunal|Processo e tema|Informativo ou súmula|Data|Tese|Trecho|Fonte|Observações",
+      Doutrina:
+        "Conceito|Classificação|Correntes|Entendimento majoritário|Divergências|Exemplo|Referências",
+      "Modelo de peça":
+        "Cabimento|Endereçamento|Prazo|Requisitos|Estrutura|Artigos|Fundamentação|Pedidos|Erros frequentes|Macetes",
+      Erro: "Banca, concurso e ano|Enunciado|Alternativas|Marquei|Gabarito|Motivo|Fundamentação|Pegadinha|Macete",
+    };
+  let t =
+    fields[kind] ||
+    (kind == "Acerto"
+      ? fields.Erro
+      : kind == "Peça prática"
+        ? fields["Modelo de peça"]
+        : "Tema|Pontos essenciais|Fundamentação|Observações");
+  $("rich").insertAdjacentHTML(
+    "beforeend",
+    t
+      .split("|")
+      .map((s) => `<p><b>${s}</b> — </p>`)
+      .join(""),
+  );
+}
+async function checkUpdate(button) {
+  const status = $("updateStatus");
+  button.disabled = true;
+  status.textContent = "Consultando o GitHub…";
+  try {
+    const tag = await api("updates");
+    if (tag === "current") return status.textContent = "O Lume já está atualizado.";
+    status.textContent = "Disponível " + tag;
+    if (!confirm("Instalar " + tag + "? Feche outras janelas do Lume e exporte um backup antes de confirmar. O Lume vai encerrar e abrir o instalador.")) return;
+    document.body.inert = true;
+    await queue;
+    if (error) throw Error("Falha ao salvar. Exporte um backup antes de atualizar.");
+    status.textContent = "Baixando e verificando o instalador…";
+    if (await api("install", tag) !== "started") throw Error("Verifique novamente.");
+    document.body.innerText = "Conclua a instalação no assistente do Windows e reabra o Lume.";
+  } catch(e) {
+    document.body.inert = false;
+    status.textContent = e.message;
+  } finally { button.disabled = false; }
+}
+
+let openAIKey="", chatMessages=[], chatBusy=false, chatDraft="", lawContext="", chatStatus="";
+function assistantPage(){
+ const model=d.openAIModel||"gpt-4.1-mini";
+ return `<article class="assistant"><div class="row"><img class="assistantMark" src="lume.png" alt=""><div><h2>Estude com IA</h2><small>OpenAI · Conversa desta sessão</small></div></div>
+ <details ${openAIKey?"":"open"}><summary>Configurar conexão</summary><p class="muted">A API tem cobrança própria. A chave fica apenas na memória desta janela e é enviada por HTTPS à OpenAI. O histórico da conversa atual acompanha cada solicitação.</p>
+ <label>Chave da API<input type="password" autocomplete="off" placeholder="${openAIKey?"Chave configurada":"Cole sua chave OpenAI"}" oninput="openAIKey=this.value" onchange="this.value='';this.placeholder='Chave configurada'"></label>
+ <label>Modelo<input value="${esc(model)}" onchange="d.openAIModel=this.value.trim();save(false)"></label>
+ <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Gerenciar chaves na OpenAI ↗</a> · <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Abrir ChatGPT ↗</a>
+ </details><div class=chatlog>${chatMessages.length?chatMessages.map(m=>`<div class="message ${m.role}"><small>${m.role==="user"?"Você":"Assistente"}</small><div class=text>${esc(m.content)}</div>${m.role==="assistant"?btn("Copiar",`copyChat(${chatMessages.indexOf(m)})`):""}</div>`).join(""):"<p class=muted>Pergunte sobre um tema jurídico, peça uma tabela ou analise um dispositivo.</p>"}</div>
+ <label>Fonte legislativa para consultar (opcional)<select onchange="lawContext=this.value"><option value="">Sem fonte anexada</option>${d.sources.map(s=>`<option value="${s.id}" ${lawContext===s.id?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label><p class=muted>Ao selecionar uma fonte, a comparação dos artigos alterados e o endereço oficial serão enviados junto com a mensagem. Nenhum outro material será enviado automaticamente.</p>
+ <textarea id="chatDraft" placeholder="Escreva sua pergunta…" oninput="chatDraft=this.value">${esc(chatDraft)}</textarea><div class=row>${btn(chatBusy?"Aguarde…":"Enviar","sendChat()","primary")} ${btn("Analisar alterações","analyzeChanges()")} ${btn("Limpar conversa","clearChat()")} </div><p role=status class=muted>${esc(chatStatus)}</p></article>`;
+}
+function clearChat(){if(chatBusy)return;if(confirm("Limpar a conversa desta sessão?")){chatMessages=[];chatDraft="";chatStatus="";render()}}
+async function copyChat(i){try{await navigator.clipboard.writeText(chatMessages[i].content);chatStatus="Copiado."}catch{chatStatus="Selecione o texto para copiar."}render()}
+function selectedLaw(){return d.sources.find(s=>s.id===lawContext)}
+function analysisContext(s){
+ if(!s)return "";
+ const before=s.base||{}, after=s.pending||before;
+ let changes=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>before[k]!==after[k]).map(k=>({artigo:k,anterior:before[k]||null,nova:after[k]||null}));
+ const result=JSON.stringify({nome:s.name,url:s.url,consulta:s.checked,erro:s.err||null,alteracoes:changes,estado:!s.base?"Sem referência":s.pending?"Diferenças aguardando conferência":"Nenhuma diferença detectada desde a última versão"});
+ if(result.length>100000)throw Error("A comparação é extensa. Copie e envie apenas os artigos relevantes.");
+ return result;
+}
+async function analyzeChanges(){
+ if(chatBusy)return;
+ if(!selectedLaw()){chatStatus="Selecione uma fonte monitorada. Cadastre fontes em Atualizações.";render();return}
+ chatDraft="Compare as redações anexadas, explique os impactos para concursos e liste os pontos que devo revisar. Indique o que ainda depende de confirmação de vigência.";
+ await sendChat()
+}
+async function sendChat(){
+ if(chatBusy)return;
+ if(!openAIKey||!chatDraft.trim()){chatStatus="Configure a chave e escreva uma pergunta.";render();return}
+ let content=chatDraft.trim(), context;
+ try{context=analysisContext(selectedLaw())}catch(e){chatStatus=e.message;render();return}
+ if(context)content+="\n\nFonte e comparação fornecidas pelo Lume:\n"+context;
+ if(!confirm("Enviar esta mensagem, o histórico recente e a fonte selecionada (se houver) à API OpenAI? Pode haver cobrança."))return;
+ chatBusy=true;chatStatus="Consultando a OpenAI…";render();
+ try{
+  let msg={role:"user",content}, history=[...chatMessages.slice(-18),msg];
+  let a=await api("assistant",{key:openAIKey,model:d.openAIModel||"gpt-4.1-mini",messages:history});
+  chatMessages.push(msg,{role:"assistant",content:a});chatDraft="";chatStatus="Resposta recebida. Confira as fontes antes de alterar seu material.";
+ }catch(e){chatStatus=e.message}
+ finally{chatBusy=false;if(page===7)render()}
+}
+async function verifyAll(){for(const s of [...d.sources])await checkLaw(s)}
