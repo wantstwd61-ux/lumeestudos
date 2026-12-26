@@ -192,7 +192,7 @@ function checklist() {
       ],
   );
   return (
-    `<div class=row>${btn("+ Adicionar tópicos", "bulk()", "primary")}${pick(["Todos", "Estudei", "Falta estudar", "Revisei", "Falta revisar"], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Expandir tudo", `document.querySelectorAll('details').forEach(e=>e.open=true)`)}</div>` +
+    `<div class=row>${btn("Importar edital (PDF)", "importEdital()", "primary")+btn("+ Adicionar tópicos", "bulk()")}${pick(["Todos", "Estudei", "Falta estudar", "Revisei", "Falta revisar"], filter, "filter=this.selectedIndex?this.value:'';render()")}${btn("Expandir tudo", `document.querySelectorAll('details').forEach(e=>e.open=true)`)}</div>` +
     group(a)
       .map(
         (m, i) =>

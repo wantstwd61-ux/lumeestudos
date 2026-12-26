@@ -28,6 +28,8 @@ jobs:
           for f in Lume.ico ui/lume.png ui/lume.ico; do base64 -d "$f.b64" > "$f"; done
           go run github.com/akavel/rsrc -ico Lume.ico -arch amd64 -o logo_windows_amd64.syso
           node --check ui/a.js
+          node --check ui/edital.js
+          node edital_test.cjs
           go test ./...
           sed -i "s/Lume · 0.3.0/Lume · ${TAG#v}/" ui/a.js
           GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=$TAG" -o Lume.exe .
