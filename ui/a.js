@@ -145,8 +145,27 @@ async function loadSavedVersion() {
   go(0);
 }
 window.addEventListener("beforeunload", (e) => {
-  if (draftTimer || saver.unsaved()) e.preventDefault();
+  if (draftTimer) save(false);
+  if (saver.unsaved()) e.preventDefault();
 });
+// Fechamento pelo X no Windows: close.go chama requestClose() e só fecha após lumeCloseNow().
+let modalEdited = false;
+modal.addEventListener("input", () => { modalEdited = true; });
+modal.addEventListener("close", () => { modalEdited = false; });
+async function requestClose() {
+  lumeCloseAck();
+  if (requestClose.busy) return;
+  requestClose.busy = true;
+  try {
+    if (modalEdited && !confirm("Há um formulário aberto que ainda não foi confirmado. Fechar o Lume agora descarta o que você preencheu nele. Fechar mesmo assim?")) return lumeCloseCancel();
+    if (draftTimer) save(false);
+    if (saver.unsaved()) await Promise.race([saver.retry(), new Promise((done) => setTimeout(done, 10000))]);
+    if (saver.unsaved() && !confirm("Não foi possível gravar suas últimas alterações. Se fechar agora, elas serão perdidas. Para guardar uma cópia, cancele e use Exportar no aviso do topo. Fechar mesmo assim?")) return lumeCloseCancel();
+    lumeCloseNow();
+  } finally {
+    requestClose.busy = false;
+  }
+}
 const find = (i) => d.rows.find((x) => x.id == i),
   all = (p) => d.rows.filter((x) => x.p == p),
   topics = () => all(1).filter((x) => x.exam == exam),
