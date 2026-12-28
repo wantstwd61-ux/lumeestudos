@@ -31,6 +31,8 @@ jobs:
           node --check ui/study.js
           node --check ui/save.js
           node save_test.cjs
+          node --check ui/timer.js
+          node timer_test.cjs
           node study_test.cjs
           node theme_test.cjs
           node --check ui/edital.js

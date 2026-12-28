@@ -16,7 +16,8 @@
         placeholder="Buscar nos estudos    Ctrl K"
         id="query"
         oninput="render()"
-      /><small id="statusbar"></small
+      /><button id="timerChip" onclick="go(0)" title="Cronômetro de estudo" hidden></button
+      ><small id="statusbar"></small
       ><button onclick="theme()" title="Tema">◐</button
       ><button onclick="window.print()" title="Salvar em PDF">PDF</button
       ><button onclick="word()">Word</button>
@@ -32,6 +33,7 @@
   <script src="material.js"></script>
   <script src="lawimport.js"></script>
   <script src="study.js"></script>
+  <script src="timer.js"></script>
   <script src="save.js"></script>
   <script src="a.js"></script>
 </html>

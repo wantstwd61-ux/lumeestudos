@@ -141,12 +141,32 @@ async function loadSavedVersion() {
   clearTimeout(draftTimer); draftTimer = null;
   d = saved;
   saver.start(d.rev);
+  if (timerRestore()) save(false);
   if (modal.open) modal.close();
   go(0);
 }
 window.addEventListener("beforeunload", (e) => {
-  if (draftTimer || saver.unsaved()) e.preventDefault();
+  if (draftTimer) save(false);
+  if (saver.unsaved()) e.preventDefault();
 });
+// Fechamento pelo X no Windows: close.go chama requestClose() e só fecha após lumeCloseNow().
+let modalEdited = false;
+modal.addEventListener("input", () => { modalEdited = true; });
+modal.addEventListener("close", () => { modalEdited = false; });
+async function requestClose() {
+  lumeCloseAck();
+  if (requestClose.busy) return;
+  requestClose.busy = true;
+  try {
+    if (modalEdited && !confirm("Há um formulário aberto que ainda não foi confirmado. Fechar o Lume agora descarta o que você preencheu nele. Fechar mesmo assim?")) return lumeCloseCancel();
+    if (draftTimer) save(false);
+    if (saver.unsaved()) await Promise.race([saver.retry(), new Promise((done) => setTimeout(done, 10000))]);
+    if (saver.unsaved() && !confirm("Não foi possível gravar suas últimas alterações. Se fechar agora, elas serão perdidas. Para guardar uma cópia, cancele e use Exportar no aviso do topo. Fechar mesmo assim?")) return lumeCloseCancel();
+    lumeCloseNow();
+  } finally {
+    requestClose.busy = false;
+  }
+}
 const find = (i) => d.rows.find((x) => x.id == i),
   all = (p) => d.rows.filter((x) => x.p == p),
   topics = () => all(1).filter((x) => x.exam == exam),
@@ -218,9 +238,9 @@ function progressCard(a) {
 function home() {
   let a = topics(),
     n = a.filter((x) => x.s).length;
-  return countdownPanel()+`<div class=hero>${exam} &nbsp; / &nbsp; Visão geral<br><strong>${n} de ${a.length}</strong><br>${a.length ? "itens estudados" : "Cadastre seu edital"}<p>${btn(a.length ? "Continuar no edital →" : "Importar edital →", "go(1)")}</p></div><div class=grid>${["s", "r"].map((k, i) => `<article class=row><div class=ring style="--p:${percent(a, k)}%"><b>${percent(a, k)}%</b></div><div><b>${i ? "Revisão" : "Estudo"}</b><br><small>${a.filter((x) => !x[k]).length} itens pendentes</small></div></article>`).join("")}</div><div class=grid><article><h2>Por matéria</h2>${progressCard(a) || "Adicione uma matéria no edital."}</article><div><article><h2>Últimas edições</h2>${
+  return studyTimerPanel()+countdownPanel()+`<div class=hero>${exam} &nbsp; / &nbsp; Visão geral<br><strong>${n} de ${a.length}</strong><br>${a.length ? "itens estudados" : "Cadastre seu edital"}<p>${btn(a.length ? "Continuar no edital →" : "Importar edital →", "go(1)")}</p></div><div class=grid>${["s", "r"].map((k, i) => `<article class=row><div class=ring style="--p:${percent(a, k)}%"><b>${percent(a, k)}%</b></div><div><b>${i ? "Revisão" : "Estudo"}</b><br><small>${a.filter((x) => !x[k]).length} itens pendentes</small></div></article>`).join("")}</div><div class=grid><article><h2>Por matéria</h2>${progressCard(a) || "Adicione uma matéria no edital."}</article><div><article><h2>Últimas edições</h2>${
     d.rows
-      .filter((x) => x.p > 1 && x.p!==COUNTDOWN_RECORD && x.time)
+      .filter((x) => x.p > 1 && x.p!==COUNTDOWN_RECORD && x.p!==STUDY_RECORD && x.time)
       .sort((a, b) => b.time - a.time)
       .slice(0, 6)
       .map(hit)
@@ -228,6 +248,7 @@ function home() {
   }${btn("Abrir material →", "go(2)", "link")}</article><article><h2>Legislação</h2>${d.sources.length} fontes · ${d.sources.filter((s) => s.pending).length} para conferir<br>${btn("Ver atualizações →", "go(5)", "link")}</article></div></div>`;
 }
 function checklist() {
+  const times = topicStudyTimes();
   const a = topics().filter(
     (x) =>
       !filter ||
@@ -253,7 +274,7 @@ function checklist() {
                   norm(y.title.replace(/^[\d. ]+/, "")) ===
                     norm(x.title.replace(/^[\d. ]+/, "")),
               );
-              return `<div class=item id="${x.id}"><div style="padding-left:${Math.min(4, x.title.match(/^[\d.]+/)?.[0].split(".").length - 1 || 0) * 10}px">${btn(esc(x.title).replace(" (Repetição", "<br><small>(Repetição") + "</small>", `edit('${x.id}')`, "link")} ${btn("↗", `study('${x.id}')`)}${same.map((y) => `<small>Texto igual em ${esc(y.exam + " · " + y.m + " · " + y.title.split(" ")[0])}</small>`).join("")}</div>${["s", "r"].map((k) => `<input aria-label="${k == "s" ? "Estudei" : "Revisei"}" type=checkbox ${x[k] ? "checked" : ""} onchange="find('${x.id}').${k}=this.checked;save(false);this.closest('details').querySelector('summary').textContent=find('${x.id}').m+' · '+percent(topics().filter(t=>t.m===find('${x.id}').m),'s')+'%'">`).join("")}</div>`;
+              return `<div class=item id="${x.id}"><div style="padding-left:${Math.min(4, x.title.match(/^[\d.]+/)?.[0].split(".").length - 1 || 0) * 10}px">${btn(esc(x.title).replace(" (Repetição", "<br><small>(Repetição") + "</small>", `edit('${x.id}')`, "link")} ${btn("↗", `study('${x.id}')`)}${times.has(x.id) ? ` <small>Tempo de estudo: ${formatStudy(times.get(x.id))}</small>` : ""}${same.map((y) => `<small>Texto igual em ${esc(y.exam + " · " + y.m + " · " + y.title.split(" ")[0])}</small>`).join("")}</div>${["s", "r"].map((k) => `<input aria-label="${k == "s" ? "Estudei" : "Revisei"}" type=checkbox ${x[k] ? "checked" : ""} onchange="find('${x.id}').${k}=this.checked;save(false);this.closest('details').querySelector('summary').textContent=find('${x.id}').m+' · '+percent(topics().filter(t=>t.m===find('${x.id}').m),'s')+'%'">`).join("")}</div>`;
             })
             .join("")}</details></article>`,
       )
@@ -370,11 +391,12 @@ function render() {
     (q
       ? `<article>${
           d.rows
-            .filter((x) => norm(JSON.stringify(x)).includes(q))
+            .filter((x) => x.p!==STUDY_RECORD && norm(JSON.stringify(x)).includes(q))
             .map(hit)
             .join("") || "Nenhum resultado."
         }</article>`
       : [home, checklist, materialWorkspace, records, records, laws, settings, assistantPage,simulationPage][page]());
+  timerPaint();
 }
 function popup(title, s, fn) {
   modal.innerHTML = `<h2>${title}</h2>${s}<p class=row>${btn("Cancelar", "modal.close()")}<button class="primary end" id=ok>Confirmar</button></p>`;
@@ -454,6 +476,8 @@ function renameSubject() {
       if(x.p===SIM_PAGE)for(const r of x.results||[])if(studyKey(r.name)===studyKey(subject))r.name=m;
     });
     d.subjects = d.subjects.map((x) => (x == subject ? m : x));
+    if (d.studyTimer?.m === subject) d.studyTimer.m = m;
+    if (timerPick.m === subject) timerPick.m = m;
     subject = m;
     save();
   }
@@ -1026,6 +1050,7 @@ async function recover(f) {
     backup();
     b.rev = d.rev;
     d = b;
+    timerRestore();
     save();
     go(0);
   }
@@ -1071,7 +1096,9 @@ async function start() {
       ),
     };
     save();
-  } else render();
+  } else if (timerRestore()) save();
+  else render();
+  setInterval(timerTick, 1000);
   // Uma falha aqui não perde dados; a gravação tem aviso próprio.
   setInterval(() => api("ping").catch(() => {}), 60000);
   setInterval(refreshCountdowns,60000);
