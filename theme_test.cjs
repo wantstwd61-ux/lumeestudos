@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
-const paths=["ui/s.css","ui/a.js","ui/study.js","ui/lume.svg","make_icon.py"];
+const paths=["ui/s.css","ui/a.js","ui/study.js","ui/timer.js","ui/lume.svg","make_icon.py"];
 for(const p of paths){
  const content=fs.readFileSync(p,"utf8");
  for(const m of content.matchAll(/#[\da-f]{6,8}\b/gi)){

@@ -73,3 +73,8 @@ Conexão antiga: a credencial local do ChatGPT é apagada na primeira abertura. 
 
 Lume 0.11.1 — Fechar pelo X sem perder a última edição
 Ao fechar pelo X ou por Alt+F4, o Lume grava o que falta antes de fechar a janela. Se houver um formulário aberto e não confirmado, ou se a gravação falhar, ele pergunta antes de fechar. Se a janela não responder em cerca de 5 segundos, o Windows mostra uma pergunta para você decidir. Fechar pelo X encerra o aplicativo; isso substitui a orientação antiga de que ele podia ficar ativo por até uma hora. O formato dos dados não mudou.
+
+Lume 0.12.0 — Controle de estudo com cronômetro
+No Início, clique Iniciar estudo para ligar o cronômetro, Pausar ou Continuar quando precisar e Finalizar para registrar. Escolha edital, matéria e assunto antes de começar ou ao finalizar. Ao confirmar, o tempo entra em Hoje eu estudei e o assunto é marcado como Estudei no edital verticalizado; desmarque a opção no formulário se ainda não terminou o assunto. Horas e minutos podem ser corrigidos. O tempo total de cada assunto aparece no edital.
+Registrar sem cronômetro cadastra um estudo de hoje ou de outro dia. Dias anteriores mostra o histórico. Excluir uma sessão a envia para a lixeira e não desmarca o assunto no edital.
+Se o Lume for fechado ou o computador for suspenso com o cronômetro ligado, a contagem para no último instante ativo e fica pausada. Ao voltar, você pode somar o intervalo, se estava estudando. Uma sessão que passa da meia-noite é dividida entre os dois dias.
