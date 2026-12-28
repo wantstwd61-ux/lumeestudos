@@ -34,6 +34,8 @@ jobs:
           node --check ui/timer.js
           node timer_test.cjs
           node study_test.cjs
+          node --check ui/importfile.js
+          node importfile_test.cjs
           node theme_test.cjs
           node --check ui/edital.js
           node --check ui/material.js

@@ -5,6 +5,7 @@
 /ui/purify.min.js
 /ui/mammoth.browser.min.js
 /ui/pdf*.min.mjs
+/ui/xlsx.full.min.js
 *.bak
 dados.json
 session
